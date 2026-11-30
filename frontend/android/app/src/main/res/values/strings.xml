@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mayhem</string>
+    <string name="title_activity_main">Mayhem</string>
+    <string name="package_name">nl.morrison.mayhem</string>
+    <string name="custom_url_scheme">nl.morrison.mayhem</string>
+</resources>

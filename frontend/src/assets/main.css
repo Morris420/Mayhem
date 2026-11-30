@@ -82,3 +82,16 @@ body {
     animation: none;
   }
 }
+
+/* Phone app: keep content clear of the status bar, camera cutout and gesture bar.
+   env() is 0 in a normal browser, so these do nothing on the web. */
+.safe-area {
+  padding-top: max(1rem, env(safe-area-inset-top));
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}

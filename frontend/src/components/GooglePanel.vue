@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppIcon from './AppIcon.vue'
 import SystemPanel from './SystemPanel.vue'
@@ -71,18 +71,32 @@ const REASONS = {
   failed: 'Google sign-in failed. Please try again.',
 }
 
-onMounted(async () => {
-  // Coming back from Google's sign-in page
-  const flag = route.query.google
-  if (flag) {
-    router.replace({ query: {} })
-    if (flag === 'denied') error.value = 'Google sign-in was cancelled.'
-    if (flag === 'error') error.value = REASONS[route.query.reason] ?? REASONS.failed
+// Coming back from Google's sign-in page. In the browser this is a page load (onMounted);
+// in the phone app the mayhem:// link changes the query while this panel may already be open.
+async function handleReturn(flag, reason) {
+  router.replace({ query: {} })
+  if (flag === 'denied') error.value = 'Google sign-in was cancelled.'
+  if (flag === 'error') error.value = REASONS[reason] ?? REASONS.failed
+  await google.load()
+  if (flag === 'connected') {
+    error.value = ''
+    await sync()
   }
+}
+
+watch(
+  () => route.query.google,
+  (flag) => {
+    if (flag) handleReturn(flag, route.query.reason).catch((e) => (error.value = describeError(e)))
+  },
+)
+
+onMounted(async () => {
+  const flag = route.query.google
   try {
+    if (flag) return await handleReturn(flag, route.query.reason)
     await google.load()
-    if (flag === 'connected') await sync()
-    else if (s.value.connected && (!s.value.last_synced_at || Date.now() - new Date(s.value.last_synced_at).getTime() > STALE_MS)) await sync(true)
+    if (s.value.connected && (!s.value.last_synced_at || Date.now() - new Date(s.value.last_synced_at).getTime() > STALE_MS)) await sync(true)
   } catch (e) {
     error.value = describeError(e)
   }

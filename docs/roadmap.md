@@ -2,10 +2,13 @@
 
 Docs in this folder:
 - `system-guide.md` - what every feature does and how the code behind it works. Start here.
-- `arena-design.md` - the combat game: scope, engine decision, combat maths, milestones.
+- `phone-app.md` - the Android app: Tailscale, account keys, installing the APK, how it works.
+- (retired 30 Nov) `arena-design.md` - the combat game: scope, engine decision, combat maths, milestones.
 - `arena-playbook.md` - the implementation brief for building it (conventions, three.js notes, gotchas).
 - `ai-coach-setup.md`, `google-calendar-setup.md` - setting up the two optional integrations.
 - `next-session-prompt.md` - what to paste into a new chat to pick the project up.
+
+**30 Nov 2026: the Arena is removed** (code, route and model; the arena docs stay as a record and the code is in git history before this date). Focus is now the Android app for the calendar and workout tracking - see `phone-app.md`.
 
 Goal: finish and polish the System in 1-2 days of sessions, then build the arena combat game (domains, bosses, PvP) over about 5 weeks.
 

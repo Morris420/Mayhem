@@ -60,6 +60,9 @@ return [
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI', 'http://localhost:8000/api/google/callback'),
         'frontend' => env('FRONTEND_URL', 'http://localhost:5173'),
+        // The phone app's sign-in returns here instead (your Mac's Tailscale https address,
+        // e.g. https://my-mac.tail1234.ts.net/api/google/callback). Add it in Google Cloud too.
+        'app_redirect' => env('GOOGLE_APP_REDIRECT_URI'),
     ],
 
 ];

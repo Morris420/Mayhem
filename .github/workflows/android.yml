@@ -1,0 +1,86 @@
+# Builds the Mayhem Android app on every push to main and publishes it as a GitHub release.
+# On your phone, open https://github.com/Morris420/Mayhem/releases/latest/download/mayhem.apk
+# to get the newest build (it installs over the previous one).
+name: Android app
+
+on:
+  push:
+    branches: [main]
+    paths: ['frontend/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: write # to publish the release
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build the web app
+        run: |
+          npm ci
+          npm run build
+
+      - name: Copy it into the Android project
+        run: npx cap sync android
+
+      # Optional: a private signing key in the MAYHEM_KEYSTORE_BASE64 / MAYHEM_KEYSTORE_PASSWORD secrets.
+      # Without them the committed debug key (android/app/mayhem-debug.keystore) signs the APK.
+      - name: Signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.MAYHEM_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/mayhem.keystore"
+            echo "MAYHEM_KEYSTORE_FILE=$RUNNER_TEMP/mayhem.keystore" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build the APK
+        working-directory: frontend/android
+        env:
+          MAYHEM_KEYSTORE_PASSWORD: ${{ secrets.MAYHEM_KEYSTORE_PASSWORD }}
+          MAYHEM_VERSION_CODE: ${{ github.run_number }}
+          MAYHEM_VERSION_NAME: 1.0.${{ github.run_number }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$GITHUB_WORKSPACE/mayhem.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mayhem-apk
+          path: mayhem.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: app-${{ github.run_number }}
+          name: Mayhem app 1.0.${{ github.run_number }}
+          body: |
+            Built from ${{ github.sha }}.
+            Install: open this page on your phone and tap mayhem.apk (installs over the previous version).
+          files: mayhem.apk
+          make_latest: true

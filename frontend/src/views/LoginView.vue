@@ -10,6 +10,8 @@ const auth = useAuthStore()
 const route = useRoute()
 const router = useRouter()
 
+const useKey = ref(false) // sign in with the account key instead of username + password
+const accountKey = ref('')
 const username = ref('')
 const password = ref('')
 const remember = ref(true)
@@ -20,19 +22,20 @@ const error = ref('')
 const inputClass =
   'w-full rounded-xl border border-cyan-500/30 bg-slate-950/80 py-3 pl-10 font-mono text-sm text-cyan-100 shadow-inner transition-all placeholder:text-cyan-900 focus:border-cyan-400 focus:ring-1 focus:ring-cyan-400 focus:outline-none'
 
-const canSubmit = computed(() => username.value && password.value && !submitting.value)
+const canSubmit = computed(() => (useKey.value ? accountKey.value.trim() : username.value && password.value) && !submitting.value)
 
 async function submit() {
   error.value = ''
   submitting.value = true
   try {
-    await auth.login(username.value.trim(), password.value, remember.value)
+    if (useKey.value) await auth.loginWithKey(accountKey.value.trim(), remember.value)
+    else await auth.login(username.value.trim(), password.value, remember.value)
     // Send people back to where they were headed (set by the router guard).
     await router.push(typeof route.query.redirect === 'string' ? route.query.redirect : { name: 'dashboard' })
   } catch (e) {
     error.value =
       e instanceof ApiError
-        ? e.errors.username?.[0] || e.message
+        ? e.errors.username?.[0] || e.errors.key?.[0] || e.message
         : 'Cannot reach the System. Is the Laravel server running?'
   } finally {
     submitting.value = false
@@ -43,6 +46,15 @@ async function submit() {
 <template>
   <AuthLayout>
     <form class="space-y-5" @submit.prevent="submit">
+      <div v-if="useKey" class="space-y-1.5">
+        <label for="account-key" class="block font-mono text-xs tracking-wider text-cyan-300/80 uppercase">Account key</label>
+        <div class="relative">
+          <AppIcon name="key-round" class="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-cyan-500/60" />
+          <input id="account-key" v-model="accountKey" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MAYH-XXXX-XXXX-XXXX-XXXX" :class="[inputClass, 'pr-4']" />
+        </div>
+      </div>
+
+      <template v-else>
       <div class="space-y-1.5">
         <label for="username" class="flex items-center justify-between font-mono text-xs tracking-wider text-cyan-300/80 uppercase">
           <span>Hunter ID / username</span>
@@ -64,6 +76,11 @@ async function submit() {
           </button>
         </div>
       </div>
+      </template>
+
+      <button type="button" class="font-mono text-xs text-cyan-400 underline hover:text-cyan-300" @click="useKey = !useKey; error = ''">
+        {{ useKey ? 'Use hunter ID + passcode instead' : 'Sign in with an account key instead' }}
+      </button>
 
       <label class="group flex cursor-pointer items-center gap-2">
         <input v-model="remember" type="checkbox" class="h-4 w-4 rounded border-cyan-500/40 bg-slate-950 accent-cyan-400" />

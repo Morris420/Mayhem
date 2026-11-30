@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Support\AccountKey;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -29,6 +30,18 @@ class AuthController extends Controller
 
     public function login(Request $request): UserResource
     {
+        // Option 2: sign in with the account key instead of username + password.
+        if ($request->filled('key')) {
+            $user = AccountKey::find((string) $request->input('key'));
+            if (! $user) {
+                throw ValidationException::withMessages(['key' => ['That account key does not match any hunter.']]);
+            }
+            Auth::login($user, $request->boolean('remember'));
+            $request->session()->regenerate();
+
+            return new UserResource($user);
+        }
+
         $credentials = $request->validate([
             'username' => ['required', 'string'],
             'password' => ['required', 'string'],
@@ -48,6 +61,14 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
+        // The phone app signs in with a bearer token: logging out deletes that token.
+        $token = $request->user()?->currentAccessToken();
+        if ($token instanceof \Laravel\Sanctum\PersonalAccessToken) {
+            $token->delete();
+
+            return response()->json(['message' => 'Logged out']);
+        }
+
         Auth::guard('web')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();

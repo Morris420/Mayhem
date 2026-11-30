@@ -18,7 +18,12 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->statefulApi();
 
         // Read raw by the Google callback, which has no session to decrypt it with.
-        $middleware->encryptCookies(except: ['google_oauth_state']);
+        $middleware->encryptCookies(except: ['google_oauth_state', 'google_oauth_via']);
+
+        // On your Mac, `tailscale serve` passes phone requests on to `php artisan serve`
+        // from 127.0.0.1 with X-Forwarded-Proto: https. Trusting that local hop lets Laravel
+        // know the request really was https (secure cookies, correct URLs).
+        $middleware->trustProxies(at: ['127.0.0.1', '::1']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

@@ -7,6 +7,7 @@ use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CoachController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DayController;
+use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\GoogleController;
 use App\Http\Controllers\GymController;
 use App\Http\Controllers\NutritionController;
@@ -16,6 +17,13 @@ use Illuminate\Support\Facades\Route;
 // --- Public -----------------------------------------------------------------
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+// Phone app: health ping + sign in with an account key / create an account (answers with a bearer token).
+Route::get('/health', [DeviceController::class, 'health']);
+Route::post('/device/link', [DeviceController::class, 'link'])->middleware('throttle:10,1');
+Route::post('/device/create', [DeviceController::class, 'create'])->middleware('throttle:5,1');
+// Phone app: Chrome opens this first so the Google callback can check it is the same browser.
+Route::get('/google/start/{state}', [GoogleController::class, 'start']);
+
 // Google redirects the browser here (no session); the one-time `state` token proves who started it.
 Route::get('/google/callback', [GoogleController::class, 'callback']);
 
@@ -26,6 +34,10 @@ Route::get('/briefcase/open/{item}/{filename}', [BriefcaseController::class, 'op
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/user', [AuthController::class, 'me']);
+
+    Route::get('/account', [DeviceController::class, 'account']);
+    Route::post('/account/key', [DeviceController::class, 'issueKey'])->middleware('throttle:10,1');
+    Route::delete('/account/devices/{device}', [DeviceController::class, 'revoke']);
 
     Route::get('/dashboard', [DashboardController::class, 'show']);
     Route::get('/skills', [DashboardController::class, 'skills']);

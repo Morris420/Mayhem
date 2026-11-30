@@ -6,7 +6,17 @@
 //   3. the browser keeps the session cookie for us (credentials: 'include')
 // Everything below exists to do those three things for you.
 
-const BASE = import.meta.env.VITE_API_URL ?? ''
+//
+// The Android app is different (see lib/native.js): it talks to your server's address
+// with a bearer token in the Authorization header, and needs no cookies or CSRF at all.
+import { isNative, nativeSetting } from './native'
+
+const WEB_BASE = import.meta.env.VITE_API_URL ?? ''
+
+/** Where the backend lives: '' (same origin, Vite proxy) in the browser, your server in the app. */
+export function apiBase() {
+  return isNative ? nativeSetting('server') : WEB_BASE
+}
 
 export class ApiError extends Error {
   constructor(status, data) {
@@ -27,28 +37,33 @@ function xsrfToken() {
 }
 
 async function refreshCsrf() {
-  await fetch(`${BASE}/sanctum/csrf-cookie`, { credentials: 'include' })
+  await fetch(`${apiBase()}/sanctum/csrf-cookie`, { credentials: 'include' })
 }
 
 async function request(method, path, body, { retry = true } = {}) {
   const isWrite = method !== 'GET'
-  if (isWrite && !xsrfToken()) await refreshCsrf()
+  if (isWrite && !isNative && !xsrfToken()) await refreshCsrf()
 
   const headers = { Accept: 'application/json' }
   const isForm = typeof FormData !== 'undefined' && body instanceof FormData
   if (body !== undefined && !isForm) headers['Content-Type'] = 'application/json' // forms set their own (with the boundary)
-  const token = xsrfToken()
-  if (token) headers['X-XSRF-TOKEN'] = token
+  if (isNative) {
+    const bearer = nativeSetting('token')
+    if (bearer) headers.Authorization = `Bearer ${bearer}`
+  } else {
+    const token = xsrfToken()
+    if (token) headers['X-XSRF-TOKEN'] = token
+  }
 
-  const res = await fetch(`${BASE}/api${path}`, {
+  const res = await fetch(`${apiBase()}/api${path}`, {
     method,
     headers,
-    credentials: 'include',
+    credentials: isNative ? 'omit' : 'include',
     body: body === undefined ? undefined : isForm ? body : JSON.stringify(body),
   })
 
   // 419 = CSRF token expired/mismatch: fetch a fresh cookie and try once more.
-  if (res.status === 419 && retry) {
+  if (res.status === 419 && retry && !isNative) {
     await refreshCsrf()
     return request(method, path, body, { retry: false })
   }
@@ -59,7 +74,7 @@ async function request(method, path, body, { retry = true } = {}) {
     // A 401 on a normal request means our session expired. But a wrong password
     // (/login) and the "who am I?" probe (/user, used by the router guard on every
     // page load) are *expected* to 401 for logged-out visitors - don't redirect for those.
-    if (res.status === 401 && path !== '/login' && path !== '/user') onUnauthorized()
+    if (res.status === 401 && path !== '/login' && path !== '/user' && !path.startsWith('/device/')) onUnauthorized()
     throw new ApiError(res.status, data)
   }
   return data
@@ -80,5 +95,6 @@ export function describeError(e) {
     }
     return e.message
   }
+  if (isNative) return 'Cannot reach your Mayhem server. Check your internet, that Tailscale is on, and that your Mac is awake.'
   return 'Cannot reach the Laravel server. Check that "php artisan serve" (or XAMPP) is running.'
 }

@@ -26,15 +26,19 @@ class GoogleClient
         return filled(config('services.google.client_id')) && filled(config('services.google.client_secret'));
     }
 
-    /** The Google consent-screen address. `state` ties the callback to your account. */
-    public function authUrl(User $user, ?string $state = null): string
+    /**
+     * The Google consent-screen address. `state` ties the callback to your account.
+     * `$app` = started from the phone app: Google then returns to the app redirect address,
+     * which is reachable from the phone (the web one is localhost on your Mac).
+     */
+    public function authUrl(User $user, ?string $state = null, bool $app = false): string
     {
         $state ??= Str::random(40);
         Cache::put("google-oauth:$state", $user->id, now()->addMinutes(10));
 
-        return self::AUTH_URL.'?'.http_build_query([
+        $url = self::AUTH_URL.'?'.http_build_query([
             'client_id' => config('services.google.client_id'),
-            'redirect_uri' => config('services.google.redirect'),
+            'redirect_uri' => $this->redirectUri($app),
             'response_type' => 'code',
             'scope' => self::SCOPE,
             'access_type' => 'offline',   // gives us a refresh token
@@ -42,6 +46,27 @@ class GoogleClient
             'include_granted_scopes' => 'true',
             'state' => $state,
         ]);
+
+        if ($app) {
+            // Remembered so /google/start/{state} can send Chrome on to Google (see GoogleController::start).
+            Cache::put("google-oauth-app:$state", $url, now()->addMinutes(10));
+        }
+
+        return $url;
+    }
+
+    /** Where Google sends the browser back to. */
+    public function redirectUri(bool $app = false): string
+    {
+        return $app && filled(config('services.google.app_redirect'))
+            ? config('services.google.app_redirect')
+            : config('services.google.redirect');
+    }
+
+    /** The Google address for a sign-in the phone app started (null once used or expired). */
+    public function appAuthUrl(string $state): ?string
+    {
+        return Cache::get("google-oauth-app:$state");
     }
 
     /** Called from the redirect Google sends you back to. */
@@ -53,6 +78,7 @@ class GoogleClient
             throw new GoogleException('This sign-in was not started in this browser. Start the connection again.', false, 0, 'mismatch');
         }
 
+        $app = Cache::pull("google-oauth-app:$state") !== null;
         $userId = Cache::pull("google-oauth:$state");
         $user = $userId ? User::find($userId) : null;
         if (! $user) {
@@ -63,7 +89,7 @@ class GoogleClient
             'code' => $code,
             'client_id' => config('services.google.client_id'),
             'client_secret' => config('services.google.client_secret'),
-            'redirect_uri' => config('services.google.redirect'),
+            'redirect_uri' => $this->redirectUri($app), // must equal the one the sign-in started with
             'grant_type' => 'authorization_code',
         ]);
         if ($res->failed() || ! $res->json('access_token')) {

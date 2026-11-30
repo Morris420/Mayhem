@@ -264,6 +264,39 @@ class GoogleCalendarTest extends TestCase
         $this->assertNull(GoogleConnection::first());
     }
 
+    public function test_phone_app_sign_in_goes_through_start_and_returns_to_the_app(): void
+    {
+        config(['services.google.app_redirect' => 'https://mac.tail.ts.net/api/google/callback']);
+        $path = $this->getJson('/api/google/connect?app=1')->assertOk()->assertCookieMissing('google_oauth_state')->json('url');
+        $this->assertMatchesRegularExpression('#^/api/google/start/\w{40}$#', $path);
+        $state = basename($path);
+
+        // Chrome opens /start: gets the same-browser cookies and goes on to Google with the app redirect
+        $start = $this->get($path)->assertCookie('google_oauth_state', $state, false)->assertCookie('google_oauth_via', 'app', false);
+        $google = $start->headers->get('Location');
+        parse_str(parse_url($google, PHP_URL_QUERY), $q);
+        $this->assertSame('https://mac.tail.ts.net/api/google/callback', $q['redirect_uri']);
+
+        Http::fake(['oauth2.googleapis.com/token' => Http::response(['access_token' => 'A', 'refresh_token' => 'R', 'expires_in' => 3600])]);
+        $this->app['auth']->forgetGuards();
+
+        $this->call('GET', '/api/google/callback', ['code' => 'abc', 'state' => $state], ['google_oauth_state' => $state, 'google_oauth_via' => 'app'])
+            ->assertOk()->assertSee('mayhem://google?google=connected', false);
+        Http::assertSent(fn ($req) => ($req['redirect_uri'] ?? null) === 'https://mac.tail.ts.net/api/google/callback');
+        $this->assertSame('A', GoogleConnection::where('user_id', $this->user->id)->first()->access_token);
+
+        // the start link is single use
+        $this->get($path)->assertOk()->assertSee('reason=expired', false);
+    }
+
+    public function test_phone_app_callback_without_cookie_is_rejected(): void
+    {
+        $state = basename($this->getJson('/api/google/connect?app=1')->json('url'));
+        $this->call('GET', '/api/google/callback', ['code' => 'abc', 'state' => $state], ['google_oauth_via' => 'app'])
+            ->assertOk()->assertSee('reason=mismatch', false);
+        $this->assertNull(GoogleConnection::first());
+    }
+
     public function test_events_deleted_in_google_are_not_recreated(): void
     {
         $this->connect();

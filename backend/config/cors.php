@@ -19,7 +19,9 @@ return [
 
     'allowed_methods' => ['*'],
     #allowed-origins tells the laravel API what frontend origin it listens to (my frontend)
-    'allowed_origins' => ['http://localhost:5173'],
+    // + the Android app's web view (capacitor.config.json: hostname app.mayhem, https scheme).
+    // The app is deliberately NOT a Sanctum "stateful" domain: it signs in with bearer tokens.
+    'allowed_origins' => ['http://localhost:5173', 'https://app.mayhem'],
 
     'allowed_origins_patterns' => [],
 
