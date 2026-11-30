@@ -17,8 +17,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT/backend"
 
 # --- Tailscale ---------------------------------------------------------------
-TS="$(command -v tailscale || true)"
-[ -z "$TS" ] && [ -x /Applications/Tailscale.app/Contents/MacOS/Tailscale ] && TS=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+# Prefer the Tailscale app's own command: a separate `tailscale` (e.g. from Homebrew) can talk
+# to a different, empty Tailscale and report "no serve config".
+TS=/Applications/Tailscale.app/Contents/MacOS/Tailscale
+[ -x "$TS" ] || TS="$(command -v tailscale || true)"
 if [ -z "$TS" ]; then
   echo "✗ Tailscale is not installed. Get it from https://tailscale.com/download/mac and sign in." >&2
   exit 1
@@ -37,6 +39,14 @@ URL="https://$HOST"
 echo "→ Forwarding $URL to Laravel (127.0.0.1:8000)"
 if ! "$TS" serve --bg http://127.0.0.1:8000 >/dev/null; then
   echo "✗ tailscale serve failed. In the Tailscale admin console → DNS, enable MagicDNS and HTTPS Certificates, then run this again." >&2
+  exit 1
+fi
+
+# --- Port 8000 free? ------------------------------------------------------------
+if BUSY="$(lsof -nP -iTCP:8000 -sTCP:LISTEN 2>/dev/null | tail -n +2)" && [ -n "$BUSY" ]; then
+  echo "✗ Port 8000 is already in use (probably an old 'php artisan serve' in another Terminal tab):" >&2
+  echo "$BUSY" >&2
+  echo "  Close that tab, or stop it with:  kill $(printf '%s' "$BUSY" | awk 'NR==1{print $2}')   then run this script again." >&2
   exit 1
 fi
 
@@ -67,4 +77,5 @@ echo "✓ Mayhem server running."
 echo "  Phone app server address:  $URL"
 echo "  Web app (on this Mac):     cd frontend && npm run dev  → http://localhost:5173"
 echo
-PHP_CLI_SERVER_WORKERS=4 php artisan serve --host=127.0.0.1 --port=8000
+# --no-reload: needed for the 4 workers (several requests at once); restart this script after editing .env.
+PHP_CLI_SERVER_WORKERS=4 php artisan serve --host=127.0.0.1 --port=8000 --no-reload
