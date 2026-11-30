@@ -9,6 +9,8 @@ import { ApiError, describeError } from '@/lib/api'
 // Add or edit one exercise. `exercise` is null when adding.
 const props = defineProps({
   exercise: { type: Object, default: null },
+  // body part to start with when adding (e.g. "triceps" from a push day without triceps exercises)
+  defaultPart: { type: String, default: null },
   // async (payload) => void ; throws ApiError on failure so errors show in the form
   saveFn: { type: Function, required: true },
 })
@@ -16,7 +18,7 @@ const emit = defineEmits(['cancel'])
 
 const form = reactive({
   name: props.exercise?.name ?? '',
-  body_part: props.exercise?.body_part ?? 'chest',
+  body_part: props.exercise?.body_part ?? props.defaultPart ?? 'chest',
   weekdays: [...(props.exercise?.weekdays ?? [])],
   goal_weight: props.exercise?.goal?.weight ?? '',
   goal_date: props.exercise?.goal?.date ?? '',

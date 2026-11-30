@@ -4,8 +4,16 @@ import AppIcon from './AppIcon.vue'
 import BodyPartIcon from './BodyPartIcon.vue'
 import { BODY_PART_LABEL, fmtWeight } from '@/lib/gym'
 
-const props = defineProps({ exercise: { type: Object, required: true }, busy: Boolean })
-const emit = defineEmits(['log', 'edit', 'delete', 'delete-log'])
+const props = defineProps({ exercise: { type: Object, required: true }, busy: Boolean, planned: Boolean })
+const emit = defineEmits(['log', 'edit', 'delete', 'delete-log', 'note'])
+
+// One-line note, saved when you leave the field or press Enter (only if it changed).
+const note = ref(props.exercise.note ?? '')
+watch(() => props.exercise.note, (n) => (note.value = n ?? ''))
+function saveNote() {
+  const value = note.value.trim()
+  if (value !== (props.exercise.note ?? '')) emit('note', value)
+}
 
 const weight = ref(props.exercise.current?.weight ?? '')
 const sets = ref(props.exercise.current?.sets ?? '')
@@ -75,7 +83,10 @@ const inputClass = 'w-full rounded-md border border-cyan-500/30 bg-[#050b14] px-
         </div>
         <div class="min-w-0">
           <h3 class="text-lg leading-tight font-semibold text-white">{{ exercise.name }}</h3>
-          <p class="text-xs tracking-wide text-cyan-300/70 uppercase">{{ BODY_PART_LABEL[exercise.body_part] }}</p>
+          <p class="text-xs tracking-wide text-cyan-300/70 uppercase">
+            {{ BODY_PART_LABEL[exercise.body_part] }}
+            <span v-if="planned" class="ml-1 rounded bg-cyan-400/10 px-1.5 py-0.5 text-[10px] tracking-normal text-cyan-300 normal-case">in your schedule</span>
+          </p>
           <p v-if="exercise.records" class="mt-0.5 flex items-center gap-1 text-xs text-amber-300"><AppIcon name="trophy" class="h-3 w-3" /> {{ exercise.records }} record{{ exercise.records === 1 ? '' : 's' }}</p>
         </div>
       </div>
@@ -117,12 +128,28 @@ const inputClass = 'w-full rounded-md border border-cyan-500/30 bg-[#050b14] px-
             <template v-else>{{ exercise.goal.pct }}% · by {{ goalText.date }} · {{ goalText.left }}</template>
           </p>
         </template>
-        <p v-else class="text-xs text-slate-500">No goal set. Edit the exercise to add a target weight and date.</p>
+        <p v-else class="hidden text-xs text-slate-500 md:block">No goal set. Edit the exercise to add a target weight and date.</p>
       </div>
     </div>
 
+    <!-- note -->
+    <label class="mt-3 flex items-center gap-2 rounded-md border border-transparent px-1 py-1 text-sm focus-within:border-cyan-500/30 focus-within:bg-[#050b14]">
+      <AppIcon name="pencil" class="h-3.5 w-3.5 shrink-0 text-slate-500" />
+      <input
+        v-model="note"
+        type="text"
+        maxlength="160"
+        placeholder="Add a note (seat height, grip, how it felt…)"
+        enterkeyhint="done"
+        class="w-full bg-transparent text-slate-300 placeholder:text-slate-600 focus:outline-none"
+        :aria-label="`Note for ${exercise.name}`"
+        @blur="saveNote"
+        @keydown.enter.prevent="$event.target.blur()"
+      />
+    </label>
+
     <!-- log row -->
-    <form class="mt-4 flex flex-wrap items-end gap-2 border-t border-cyan-500/15 pt-4" @submit.prevent="submit">
+    <form class="mt-3 flex flex-wrap items-end gap-2 border-t border-cyan-500/15 pt-4" @submit.prevent="submit">
       <label class="w-24">
         <span class="mb-1 block text-[11px] text-slate-400">Weight (kg)</span>
         <input v-model="weight" type="number" inputmode="decimal" step="0.5" min="0" :class="inputClass" :aria-label="`Weight for ${exercise.name}`" />

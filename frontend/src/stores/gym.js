@@ -40,6 +40,18 @@ export const useGymStore = defineStore('gym', () => {
     }
   }
 
+  /** Make a date a push / pull / legs / ... day; null = follow the weekly schedule again. */
+  async function setDayFocus(date, focus) {
+    data.value = await api.put(`/gym/days/${date}`, { focus })
+  }
+
+  async function saveNote(id, note) {
+    const res = await api.put(`/gym/exercises/${id}/note`, { note })
+    const ex = data.value?.exercises.find((e) => e.id === id)
+    if (ex) ex.note = res.note
+    return res.note
+  }
+
   async function deleteLog(id) {
     data.value = await api.delete(`/gym/logs/${id}`)
   }
@@ -48,5 +60,5 @@ export const useGymStore = defineStore('gym', () => {
     data.value = null
   }
 
-  return { data, load, loadStarter, saveExercise, deleteExercise, logWeight, deleteLog, reset }
+  return { data, load, loadStarter, saveExercise, deleteExercise, logWeight, setDayFocus, saveNote, deleteLog, reset }
 })

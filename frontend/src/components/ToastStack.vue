@@ -1,6 +1,7 @@
 <script setup>
 import AppIcon from './AppIcon.vue'
 import { useToastStore } from '@/stores/toasts'
+import { isNative } from '@/lib/native'
 
 const toasts = useToastStore()
 
@@ -14,7 +15,12 @@ const styles = {
 </script>
 
 <template>
-  <div class="pointer-events-none fixed right-4 bottom-4 z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2" aria-live="polite">
+  <!-- Phone app: at the top, under the header, so the tab bar stays usable. -->
+  <div
+    class="pointer-events-none fixed z-50 flex w-[min(22rem,calc(100vw-2rem))] flex-col gap-2"
+    :class="isNative ? 'top-[calc(env(safe-area-inset-top)+4.25rem)] left-1/2 -translate-x-1/2' : 'right-4 bottom-4'"
+    aria-live="polite"
+  >
     <button
       v-for="t in toasts.items"
       :key="t.id"

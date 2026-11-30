@@ -15,7 +15,14 @@ import { useNutritionStore } from './stores/nutrition'
 import { useGoogleStore } from './stores/google'
 import { useCoachStore } from './stores/coach'
 
+// Phone app: behave like an app, not a web page - no pinch/double-tap zoom.
+function lockZoom() {
+  document.querySelector('meta[name="viewport"]')?.setAttribute('content', 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover')
+  document.documentElement.classList.add('native')
+}
+
 async function start() {
+  if (isNative) lockZoom()
   // Phone app: read the saved server/token, then wait until the server answers
   // (shows a "no internet / can't reach your server" screen meanwhile).
   await loadNativeSettings()

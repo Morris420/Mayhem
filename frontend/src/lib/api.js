@@ -13,6 +13,11 @@ import { isNative, nativeSetting } from './native'
 
 const WEB_BASE = import.meta.env.VITE_API_URL ?? ''
 
+/** Full address of a file the server hands out as a path (e.g. avatar_url "/api/avatars/x.jpg"). */
+export function assetUrl(path) {
+  return path ? apiBase() + path : null
+}
+
 /** Where the backend lives: '' (same origin, Vite proxy) in the browser, your server in the app. */
 export function apiBase() {
   return isNative ? nativeSetting('server') : WEB_BASE

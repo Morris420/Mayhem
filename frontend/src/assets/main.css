@@ -95,3 +95,14 @@ body {
 .safe-bottom {
   padding-bottom: env(safe-area-inset-bottom);
 }
+
+/* Phone app only (main.js adds the class): no pinch zoom, no rubber-band, no sideways drift.
+   The page itself never scrolls; AppShell's <main> does, so the bottom bar can't move. */
+html.native,
+html.native body {
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-x pan-y;
+  -webkit-tap-highlight-color: transparent;
+}

@@ -1,4 +1,5 @@
 <script setup>
+import UserAvatar from './UserAvatar.vue'
 import { computed } from 'vue'
 import AppIcon from './AppIcon.vue'
 import { RANKS, rankInfo, rankProgress } from '@/lib/ranks'
@@ -83,8 +84,12 @@ function greeting() {
       <div class="min-w-0 flex-1">
         <div>
           <p class="text-sm text-slate-400">{{ greeting() }}</p>
-          <h1 class="truncate text-2xl font-bold text-white sm:text-3xl">{{ user.username }}</h1>
+          <h1 class="flex min-w-0 items-center gap-3 text-2xl font-bold text-white sm:text-3xl">
+            <UserAvatar v-if="user.avatar_url" :user="user" class="h-10 w-10 text-sm sm:h-12 sm:w-12" :style="{ borderColor: r.color }" />
+            <span class="truncate">{{ user.username }}</span>
+          </h1>
           <p class="mt-0.5 text-base font-semibold" :style="{ color: r.color }">{{ title }}</p>
+          <p v-if="user.bio" class="mt-0.5 text-sm text-slate-400">{{ user.bio }}</p>
         </div>
         <p class="mt-1 text-xs tracking-wide text-slate-400 uppercase">{{ user.rank }}-rank · {{ r.name }} · {{ user.guild }} · {{ hunterId(user.id) }}</p>
 

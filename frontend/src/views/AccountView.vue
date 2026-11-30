@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
+import ProfilePanel from '@/components/ProfilePanel.vue'
 import SystemPanel from '@/components/SystemPanel.vue'
 import { api, describeError } from '@/lib/api'
 import { isNative, nativeSetting, saveNativeSettings } from '@/lib/native'
@@ -70,7 +71,8 @@ onMounted(load)
 
 <template>
   <div class="space-y-5">
-    <h1 class="text-xl font-semibold">Account</h1>
+    <h1 class="text-xl font-semibold">Profile</h1>
+    <ProfilePanel />
     <p v-if="error" class="rounded-lg border border-red-500/40 bg-red-950/40 px-3 py-2 text-sm text-red-300">{{ error }}</p>
 
     <SystemPanel title="Account key" icon="key-round">

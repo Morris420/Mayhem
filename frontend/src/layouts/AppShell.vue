@@ -1,6 +1,8 @@
 <script setup>
-import { RouterLink, RouterView, useRouter } from 'vue-router'
+import { ref, watch } from 'vue'
+import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
+import UserAvatar from '@/components/UserAvatar.vue'
 import ToastStack from '@/components/ToastStack.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useGameStore } from '@/stores/game'
@@ -14,6 +16,11 @@ import { isNative } from '@/lib/native'
 const auth = useAuthStore()
 const game = useGameStore()
 const router = useRouter()
+const route = useRoute()
+
+// Phone app: <main> is the scroller, so start each page at the top (the browser does this by itself).
+const scroller = ref(null)
+watch(() => route.name, () => scroller.value?.scrollTo(0, 0))
 
 const links = [
   { name: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
@@ -23,7 +30,7 @@ const links = [
   { name: 'nutrition', label: 'Nutrition', icon: 'utensils' },
   { name: 'briefcase', label: 'Briefcase', icon: 'briefcase' },
   { name: 'coach', label: 'Coach', icon: 'sparkles' },
-  { name: 'account', label: 'Account', icon: 'key-round' },
+  { name: 'account', label: 'Profile', icon: 'user' },
 ]
 
 // Phone app: five tabs at the bottom (thumb reach), Coach + Account as icons at the top.
@@ -47,26 +54,30 @@ async function logout() {
 </script>
 
 <template>
-  <!-- Phone app -->
-  <div v-if="isNative" class="min-h-screen bg-[#0b0e14] text-slate-100">
-    <header class="safe-top sticky top-0 z-20 border-b border-slate-800 bg-[#0b0e14]/95 backdrop-blur">
-      <div class="flex items-center justify-between px-4 py-3">
-        <div class="min-w-0">
-          <span class="text-base font-bold tracking-wide text-white">Mayhem</span>
-          <span class="ml-2 truncate text-xs text-slate-500">{{ auth.user?.username }}</span>
-        </div>
+  <!-- Phone app: header and tab bar are fixed parts of a full-height column; only <main> scrolls,
+       so the tab bar is always on screen (it can't be scrolled or zoomed away). -->
+  <div v-if="isNative" class="flex h-dvh flex-col overflow-hidden bg-[#0b0e14] text-slate-100">
+    <header class="safe-top shrink-0 border-b border-slate-800 bg-[#0b0e14]">
+      <div class="flex items-center justify-between gap-3 px-4 py-2.5">
+        <RouterLink :to="{ name: 'account' }" class="flex min-w-0 items-center gap-2.5" aria-label="Your profile">
+          <UserAvatar :user="auth.user" class="h-8 w-8 text-xs" />
+          <span class="min-w-0">
+            <span class="block text-sm leading-tight font-bold tracking-wide text-white">Mayhem</span>
+            <span class="block truncate text-[11px] leading-tight text-slate-500">{{ auth.user?.username }}</span>
+          </span>
+        </RouterLink>
         <div class="flex items-center gap-1">
           <RouterLink :to="{ name: 'coach' }" aria-label="Coach" class="rounded-lg p-2 text-slate-400" active-class="!bg-slate-800 !text-white"><AppIcon name="sparkles" class="h-5 w-5" /></RouterLink>
-          <RouterLink :to="{ name: 'account' }" aria-label="Account" class="rounded-lg p-2 text-slate-400" active-class="!bg-slate-800 !text-white"><AppIcon name="key-round" class="h-5 w-5" /></RouterLink>
+          <RouterLink :to="{ name: 'account' }" aria-label="Profile" class="rounded-lg p-2 text-slate-400" active-class="!bg-slate-800 !text-white"><AppIcon name="user" class="h-5 w-5" /></RouterLink>
         </div>
       </div>
     </header>
 
-    <main class="space-y-5 px-3 pt-4 pb-28">
+    <main ref="scroller" class="min-h-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-4 pb-6">
       <RouterView />
     </main>
 
-    <nav class="safe-bottom fixed inset-x-0 bottom-0 z-30 border-t border-slate-800 bg-[#0b0e14]/95 backdrop-blur">
+    <nav class="safe-bottom shrink-0 border-t border-slate-800 bg-[#0b0e14]">
       <div class="grid grid-cols-5">
         <RouterLink
           v-for="t in tabs"
@@ -105,7 +116,9 @@ async function logout() {
         </div>
 
         <div class="flex items-center gap-3 text-sm">
-          <span class="hidden text-slate-400 lg:inline">{{ auth.user?.username }}</span>
+          <RouterLink :to="{ name: 'account' }" class="hidden items-center gap-2 text-slate-400 hover:text-white lg:flex">
+            <UserAvatar :user="auth.user" class="h-7 w-7 text-[11px]" />{{ auth.user?.username }}
+          </RouterLink>
           <button type="button" class="flex items-center gap-2 whitespace-nowrap rounded-lg border border-slate-700 px-2 py-1.5 text-slate-300 transition-colors sm:px-3 hover:border-slate-500 hover:text-white" @click="logout">
             <AppIcon name="log-out" class="h-4 w-4" /> <span class="hidden sm:inline">Log out</span>
           </button>

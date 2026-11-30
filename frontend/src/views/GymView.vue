@@ -8,6 +8,7 @@ import PhysiqueFigure from '@/components/PhysiqueFigure.vue'
 import { useGymStore } from '@/stores/gym'
 import { useToastStore } from '@/stores/toasts'
 import { describeError } from '@/lib/api'
+import { BODY_PART_LABEL, groupByPart } from '@/lib/gym'
 import { WEEKDAYS } from '@/lib/tiers'
 
 const gym = useGymStore()
@@ -17,7 +18,9 @@ const loadError = ref('')
 const selected = ref(null) // ISO weekday 1..7, or 0 = all exercises
 const formOpen = ref(false)
 const editing = ref(null)
+const defaultPart = ref(null) // pre-selected body part when adding from an empty muscle group
 const busyId = ref(null)
+const focusBusy = ref(false)
 
 async function load() {
   loadError.value = ''
@@ -31,10 +34,37 @@ async function load() {
 
 const week = computed(() => gym.data?.week.days ?? [])
 const exercises = computed(() => gym.data?.exercises ?? [])
+const byId = computed(() => Object.fromEntries(exercises.value.map((e) => [e.id, e])))
+const selectedDay = computed(() => (selected.value ? week.value.find((d) => d.weekday === selected.value) : null))
+// A day lists every exercise of its muscles (the server decides which: schedule or the day type you picked).
 const visible = computed(() =>
-  selected.value ? exercises.value.filter((e) => e.weekdays.includes(selected.value)) : exercises.value,
+  selectedDay.value ? selectedDay.value.exercise_ids.map((id) => byId.value[id]).filter(Boolean) : exercises.value,
 )
+const groups = computed(() => groupByPart(visible.value))
 const selectedName = computed(() => (selected.value ? WEEKDAYS[selected.value - 1].long : 'All exercises'))
+
+// --- day type (push / pull / legs ...) ---
+const focusOptions = computed(() => gym.data?.focus_options ?? [])
+// Muscles the chosen day type trains that you have no exercise for yet ("arms" is the legacy catch-all, never asked for).
+const missingParts = computed(() => {
+  const d = selectedDay.value
+  if (!d?.focus) return []
+  const parts = focusOptions.value.find((f) => f.key === d.focus)?.parts ?? []
+  return parts.filter((p) => p !== 'arms' && !exercises.value.some((e) => e.body_part === p))
+})
+
+async function setFocus(focus) {
+  const d = selectedDay.value
+  if (!d || focusBusy.value || d.focus === focus) return
+  focusBusy.value = true
+  try {
+    await gym.setDayFocus(d.date, focus)
+  } catch (e) {
+    toast(e)
+  } finally {
+    focusBusy.value = false
+  }
+}
 
 const day = (n) => WEEKDAYS[n - 1]
 const dayNum = (iso) => new Date(iso + 'T00:00:00').getDate()
@@ -43,8 +73,9 @@ function toast(e) {
   toasts.push({ title: 'Something went wrong', message: describeError(e), kind: 'info', icon: 'alert' })
 }
 
-async function openForm(exercise = null) {
+async function openForm(exercise = null, part = null) {
   editing.value = exercise
+  defaultPart.value = part
   formOpen.value = true
   await nextTick()
   // The form sits at the top of the page, so bring it into view even if you were scrolled far down.
@@ -103,7 +134,7 @@ onMounted(load)
       </button>
     </div>
 
-    <ExerciseForm v-if="formOpen" :key="editing?.id ?? 'new'" :exercise="editing" :save-fn="save" @cancel="(formOpen = false), (editing = null)" />
+    <ExerciseForm v-if="formOpen" :key="editing?.id ?? `new-${defaultPart}`" :exercise="editing" :default-part="defaultPart" :save-fn="save" @cancel="(formOpen = false), (editing = null)" />
 
     <!-- empty state -->
     <div v-if="!exercises.length && !formOpen" class="rounded-xl border border-dashed border-cyan-500/40 bg-cyan-500/5 p-8 text-center">
@@ -136,36 +167,74 @@ onMounted(load)
             <BodyPartIcon v-for="p in d.body_parts" :key="p" :part="p" class="h-5 w-5 sm:h-7 sm:w-7" />
             <span v-if="!d.body_parts.length" class="text-[10px] text-slate-600 sm:text-xs">Rest</span>
           </span>
+          <span v-if="d.focus_label" class="mt-0.5 w-full truncate text-center text-[9px] font-semibold tracking-wide uppercase sm:text-[11px]" :class="d.focus ? 'text-amber-300' : 'text-cyan-400/70'">{{ d.focus_label }}</span>
           <span v-if="d.trained" class="absolute top-1 right-1 flex h-4 w-4 items-center justify-center rounded-full bg-emerald-400 text-slate-950 sm:top-2 sm:right-2" title="Trained"><AppIcon name="check" class="h-3 w-3" /></span>
         </button>
       </div>
 
-      <!-- exercise list -->
+      <!-- day type: follow the schedule, or make this day push / pull / legs / ... -->
+      <section v-if="selectedDay" class="space-y-2 rounded-xl border border-slate-800 bg-slate-900/50 p-3">
+        <div class="flex items-baseline justify-between gap-2">
+          <p class="text-sm text-slate-300">
+            Day type
+            <span v-if="selectedDay.focus" class="text-slate-500">· schedule says {{ selectedDay.scheduled_parts.length ? (selectedDay.scheduled_parts.map((p) => BODY_PART_LABEL[p]).join(' + ')) : 'rest' }}</span>
+          </p>
+          <span v-if="focusBusy" class="text-xs text-slate-500">Saving…</span>
+        </div>
+        <div class="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Day type">
+          <button type="button" :aria-pressed="!selectedDay.focus" class="shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors" :class="!selectedDay.focus ? 'border-cyan-300 bg-cyan-400/15 text-cyan-200' : 'border-slate-700 text-slate-400 hover:border-slate-500'" @click="setFocus(null)">
+            Schedule{{ !selectedDay.focus && selectedDay.focus_label ? ` (${selectedDay.focus_label})` : '' }}
+          </button>
+          <button v-for="f in focusOptions" :key="f.key" type="button" :aria-pressed="selectedDay.focus === f.key" class="shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-colors" :class="selectedDay.focus === f.key ? 'border-amber-300 bg-amber-400/15 text-amber-200' : 'border-slate-700 text-slate-400 hover:border-slate-500'" @click="setFocus(f.key)">
+            {{ f.label }}
+          </button>
+        </div>
+        <p v-if="missingParts.length" class="text-xs text-slate-500">
+          No exercises yet for
+          <template v-for="(p, i) in missingParts" :key="p">
+            <button type="button" class="text-cyan-300 underline" @click="openForm(null, p)">{{ BODY_PART_LABEL[p].toLowerCase() }}</button>{{ i < missingParts.length - 1 ? ', ' : '' }}
+          </template>
+          - tap to add one.
+        </p>
+      </section>
+
+      <!-- exercise list, grouped by muscle -->
       <div class="flex items-center justify-between">
-        <h2 class="text-base font-semibold text-white">{{ selectedName }} <span class="text-sm font-normal text-slate-500">({{ visible.length }})</span></h2>
+        <h2 class="text-base font-semibold text-white">
+          {{ selectedName }}<template v-if="selectedDay?.focus_label"> · {{ selectedDay.focus_label }}</template>
+          <span class="text-sm font-normal text-slate-500">({{ visible.length }})</span>
+        </h2>
         <button type="button" class="text-xs text-slate-400 hover:text-white" @click="selected = selected ? 0 : (week.find((d) => d.is_today)?.weekday ?? 0)">
           {{ selected ? 'Show all exercises' : 'Show today' }}
         </button>
       </div>
 
       <p v-if="!visible.length" class="rounded-xl border border-slate-800 bg-slate-900/50 p-6 text-center text-sm text-slate-400">
-        Rest day. Nothing scheduled — enjoy the recovery, or add an exercise to this day.
+        <template v-if="selectedDay?.focus === 'rest' || !selectedDay?.body_parts.length">Rest day. Enjoy the recovery - or pick a day type above to train anyway.</template>
+        <template v-else>No exercises for this day type yet. Add one below.</template>
       </p>
 
-      <div class="space-y-4">
+      <div v-for="g in groups" :key="g.part" class="space-y-3">
+        <h3 class="flex items-center gap-2 pt-1 text-xs font-semibold tracking-wider text-cyan-300/80 uppercase">
+          <BodyPartIcon :part="g.part" class="h-5 w-5" /> {{ BODY_PART_LABEL[g.part] }}
+          <span class="font-normal text-slate-500">{{ g.items.length }}</span>
+          <span class="h-px flex-1 bg-cyan-500/15"></span>
+        </h3>
         <ExerciseCard
-          v-for="ex in visible"
+          v-for="ex in g.items"
           :key="ex.id"
           :exercise="ex"
           :busy="busyId === ex.id"
+          :planned="!!selectedDay?.scheduled_ids.includes(ex.id)"
           @log="log(ex, $event)"
           @edit="openForm(ex)"
           @delete="run(() => gym.deleteExercise(ex.id))"
           @delete-log="run(() => gym.deleteLog($event))"
+          @note="(note) => run(() => gym.saveNote(ex.id, note))"
         />
       </div>
 
-      <button type="button" class="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-500/40 py-3 text-sm font-medium text-cyan-300 transition-colors hover:border-cyan-300 hover:bg-cyan-400/5" @click="openForm()">
+      <button type="button" class="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-cyan-500/40 py-3 text-sm font-medium text-cyan-300 transition-colors hover:border-cyan-300 hover:bg-cyan-400/5" @click="openForm(null, selectedDay?.body_parts[0] ?? null)">
         <AppIcon name="plus" class="h-4 w-4" /> Add another exercise
       </button>
 

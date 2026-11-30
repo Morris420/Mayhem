@@ -7,6 +7,9 @@ const highlights = {
   back: '<rect x="8.6" y="7.6" width="6.8" height="6.2" rx="1"/><path d="M12 7.8v5.8" stroke="#0b0e14" stroke-width="0.9"/>',
   shoulders: '<circle cx="7.6" cy="8.3" r="2.1"/><circle cx="16.4" cy="8.3" r="2.1"/>',
   arms: '<rect x="4.3" y="7.7" width="2.6" height="8" rx="1.2"/><rect x="17.1" y="7.7" width="2.6" height="8" rx="1.2"/>',
+  // upper arm only: biceps solid, triceps with a dark line down the back of the arm
+  biceps: '<rect x="4.3" y="7.7" width="2.6" height="4.6" rx="1.2"/><rect x="17.1" y="7.7" width="2.6" height="4.6" rx="1.2"/>',
+  triceps: '<rect x="4.3" y="7.7" width="2.6" height="4.6" rx="1.2"/><rect x="17.1" y="7.7" width="2.6" height="4.6" rx="1.2"/><path d="M5.6 8.4v3.4M18.4 8.4v3.4" stroke="#0b0e14" stroke-width="0.8"/>',
   legs: '<rect x="8.6" y="16.6" width="3" height="5.8" rx="1.2"/><rect x="12.4" y="16.6" width="3" height="5.8" rx="1.2"/>',
   core: '<rect x="9.2" y="11.4" width="5.6" height="4.4" rx="1"/>',
 }

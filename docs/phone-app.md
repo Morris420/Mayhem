@@ -87,6 +87,17 @@ run the same backend there, put Tailscale on it, and change the server address i
 
 ---
 
+## Gym days and profile (added 30 Nov, evening)
+- **Day type**: on the Gym page pick a day, then *Schedule* or Push / Pull / Legs / Chest / ... A day
+  lists **every** exercise of its muscles, grouped chest → shoulders → triceps → back → biceps → legs → core → cardio.
+  Stored per date in `gym_day_plans`; logic in `GymPlanner::days()` (also feeds the calendar icons).
+- **Biceps / triceps** are now separate body parts. Old "Arms" exercises show on push *and* pull days;
+  edit them to Biceps or Triceps to sort them properly.
+- **Notes**: the pencil line on each exercise card, saved when you leave the field (`PUT /gym/exercises/{id}/note`).
+- **Profile** (key/person icon): name, guild/title, one-line bio and a photo. Photos are shrunk to 512 px on
+  the device, stored in `storage/app/private/avatars` and served from `/api/avatars/{random name}`.
+- **Phone layout**: no pinch-zoom; header and tab bar are fixed and only the page in between scrolls.
+
 ## How it works (for reference)
 - **No login on the phone.** `POST /api/device/link` (account key) or `POST /api/device/create`
   (new account) returns a **Sanctum bearer token**. The app stores it with Capacitor Preferences
