@@ -8,8 +8,8 @@ android {
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // CI sets these from the build number, so every APK installs over the previous one.
-        versionCode (System.getenv("MAYHEM_VERSION_CODE") ?: "1").toInteger()
-        versionName System.getenv("MAYHEM_VERSION_NAME") ?: "1.0"
+        versionCode = Integer.parseInt(System.getenv("MAYHEM_VERSION_CODE") ?: "1")
+        versionName = System.getenv("MAYHEM_VERSION_NAME") ?: "1.0"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -24,15 +24,15 @@ android {
     signingConfigs {
         release {
             def ks = System.getenv("MAYHEM_KEYSTORE_FILE")
-            storeFile file(ks ?: "mayhem-debug.keystore")
-            storePassword ks ? System.getenv("MAYHEM_KEYSTORE_PASSWORD") : "android"
-            keyAlias ks ? (System.getenv("MAYHEM_KEY_ALIAS") ?: "mayhem") : "mayhem"
-            keyPassword ks ? System.getenv("MAYHEM_KEYSTORE_PASSWORD") : "android"
+            storeFile = file(ks ?: "mayhem-debug.keystore")
+            storePassword = ks ? System.getenv("MAYHEM_KEYSTORE_PASSWORD") : "android"
+            keyAlias = ks ? (System.getenv("MAYHEM_KEY_ALIAS") ?: "mayhem") : "mayhem"
+            keyPassword = ks ? System.getenv("MAYHEM_KEYSTORE_PASSWORD") : "android"
         }
     }
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            signingConfig = signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
