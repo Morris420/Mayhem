@@ -13,7 +13,7 @@ use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-#[Fillable(['username', 'password'])]
+#[Fillable(['username', 'password', 'guild', 'bio'])]
 #[Hidden(['password', 'remember_token', 'account_key_hash'])]
 class User extends Authenticatable
 {
@@ -48,6 +48,11 @@ class User extends Authenticatable
     public function briefcaseItems(): HasMany
     {
         return $this->hasMany(BriefcaseItem::class);
+    }
+
+    public function gymDayPlans(): HasMany
+    {
+        return $this->hasMany(GymDayPlan::class);
     }
 
     public function googleConnection(): HasOne

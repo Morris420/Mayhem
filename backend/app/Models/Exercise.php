@@ -8,12 +8,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
-#[Fillable(['user_id', 'name', 'body_part', 'weekdays', 'goal_weight', 'goal_date'])]
+#[Fillable(['user_id', 'name', 'body_part', 'note', 'weekdays', 'goal_weight', 'goal_date'])]
 class Exercise extends Model
 {
     use SoftDeletes;
 
-    public const BODY_PARTS = ['chest', 'back', 'shoulders', 'arms', 'legs', 'core', 'cardio'];
+    /**
+     * Also the order exercises are listed in (push muscles, pull muscles, legs, rest).
+     * 'arms' is the old catch-all from before biceps/triceps existed; it counts as both push and pull.
+     */
+    public const BODY_PARTS = ['chest', 'shoulders', 'triceps', 'back', 'biceps', 'arms', 'legs', 'core', 'cardio'];
+
+    /** Position in BODY_PARTS, for sorting. */
+    public static function partOrder(string $part): int
+    {
+        $i = array_search($part, self::BODY_PARTS, true);
+
+        return $i === false ? 99 : $i;
+    }
 
     protected function casts(): array
     {

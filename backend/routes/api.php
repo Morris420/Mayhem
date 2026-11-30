@@ -11,12 +11,16 @@ use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\GoogleController;
 use App\Http\Controllers\GymController;
 use App\Http\Controllers\NutritionController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TaskController;
 use Illuminate\Support\Facades\Route;
 
 // --- Public -----------------------------------------------------------------
 Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1');
 Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+// Avatar pictures: random unguessable names, so <img> works without a login (see ProfileController).
+Route::get('/avatars/{file}', [ProfileController::class, 'show']);
+
 // Phone app: health ping + sign in with an account key / create an account (answers with a bearer token).
 Route::get('/health', [DeviceController::class, 'health']);
 Route::post('/device/link', [DeviceController::class, 'link'])->middleware('throttle:10,1');
@@ -34,6 +38,10 @@ Route::get('/briefcase/open/{item}/{filename}', [BriefcaseController::class, 'op
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/user', [AuthController::class, 'me']);
+
+    Route::put('/profile', [ProfileController::class, 'update']);
+    Route::post('/profile/avatar', [ProfileController::class, 'avatar'])->middleware('throttle:20,1');
+    Route::delete('/profile/avatar', [ProfileController::class, 'removeAvatar']);
 
     Route::get('/account', [DeviceController::class, 'account']);
     Route::post('/account/key', [DeviceController::class, 'issueKey'])->middleware('throttle:10,1');
@@ -57,6 +65,8 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/gym/exercises/{exercise}', [GymController::class, 'destroy']);
     Route::post('/gym/exercises/{exercise}/logs', [GymController::class, 'log']);
     Route::delete('/gym/logs/{log}', [GymController::class, 'destroyLog']);
+    Route::put('/gym/exercises/{exercise}/note', [GymController::class, 'note']);
+    Route::put('/gym/days/{date}', [GymController::class, 'day']);
 
     Route::get('/nutrition', [NutritionController::class, 'index']);
     Route::put('/nutrition/goals', [NutritionController::class, 'goals']);

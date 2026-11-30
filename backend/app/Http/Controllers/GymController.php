@@ -43,6 +43,36 @@ class GymController extends Controller
         return response()->json($this->payload($request, $planner));
     }
 
+    /** The one-line note under an exercise ("seat on 4"). Saved on its own so typing it never touches the rest. */
+    public function note(Request $request, int $exerciseId): JsonResponse
+    {
+        $exercise = $request->user()->exercises()->findOrFail($exerciseId);
+        $data = $request->validate(['note' => ['nullable', 'string', 'max:160']]);
+        $note = trim((string) ($data['note'] ?? ''));
+        $exercise->update(['note' => $note === '' ? null : $note]);
+
+        return response()->json(['id' => $exercise->id, 'note' => $exercise->note]);
+    }
+
+    /** Turn a date into a push / pull / legs / ... day, or back to the weekly schedule (focus = null). */
+    public function day(Request $request, GymPlanner $planner, string $date): JsonResponse
+    {
+        abort_unless(preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) && strtotime($date), 404);
+        $data = $request->validate(['focus' => ['nullable', Rule::in(array_keys(GymPlanner::FOCUS))]]);
+        $user = $request->user();
+
+        $existing = $user->gymDayPlans()->whereDate('date', $date)->first();
+        if ($data['focus'] ?? null) {
+            $existing
+                ? $existing->update(['focus' => $data['focus']])
+                : $user->gymDayPlans()->create(['date' => $date, 'focus' => $data['focus']]);
+        } else {
+            $existing?->delete();
+        }
+
+        return response()->json($this->payload($request, $planner));
+    }
+
     /** Record the weight you lifted. One entry per exercise per day (logging again edits it). */
     public function log(Request $request, GymPlanner $planner, AchievementEngine $engine, int $exerciseId): JsonResponse
     {
@@ -86,9 +116,9 @@ class GymController extends Controller
         $plan = [
             ['Bench press', 'chest', [1, 4]], ['Incline dumbbell press', 'chest', [1]],
             ['Overhead press', 'shoulders', [1, 4]], ['Lateral raise', 'shoulders', [1, 4]],
-            ['Triceps pushdown', 'arms', [1, 4]],
+            ['Triceps pushdown', 'triceps', [1, 4]],
             ['Barbell row', 'back', [2, 5]], ['Lat pulldown', 'back', [2, 5]],
-            ['Biceps curl', 'arms', [2, 5]],
+            ['Biceps curl', 'biceps', [2, 5]],
             ['Squat', 'legs', [3, 6]], ['Romanian deadlift', 'legs', [3, 6]],
             ['Leg press', 'legs', [3]], ['Plank', 'core', [3, 6]],
             ['Running', 'cardio', [7]],
@@ -126,7 +156,9 @@ class GymController extends Controller
         $user = $request->user();
         $weekStart = now()->startOfWeek()->startOfDay();
 
-        $exercises = $user->exercises()->orderBy('id')->get();
+        // Grouped by muscle (chest, shoulders, triceps, back, ...), then A-Z.
+        $exercises = $user->exercises()->get()
+            ->sortBy(fn (Exercise $e) => [Exercise::partOrder($e->body_part), mb_strtolower($e->name)])->values();
         $allLogs = ExerciseLog::where('user_id', $user->id)->orderBy('date')->get();
         $byExercise = $allLogs->groupBy('exercise_id');
         $sessions = $allLogs->pluck('date')->map(fn ($d) => $d->toDateString())->unique()->count();
@@ -151,6 +183,7 @@ class GymController extends Controller
                 'records' => $records,
                 'body_parts' => Exercise::BODY_PARTS,
             ],
+            'focus_options' => GymPlanner::focusOptions(),
         ];
     }
 
@@ -187,6 +220,7 @@ class GymController extends Controller
             'id' => $e->id,
             'name' => $e->name,
             'body_part' => $e->body_part,
+            'note' => $e->note,
             'weekdays' => $e->weekdays ?? [],
             'goal' => $e->goal_weight === null ? null : [
                 'weight' => $e->goal_weight,
