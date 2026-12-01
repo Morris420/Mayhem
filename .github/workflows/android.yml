@@ -44,6 +44,8 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Build the web app
+        env:
+          VITE_APP_BUILD: ${{ github.run_number }} # shown in the app, used for "update available"
         run: |
           npm ci
           npm run build

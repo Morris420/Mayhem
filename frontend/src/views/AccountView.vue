@@ -6,6 +6,7 @@ import ProfilePanel from '@/components/ProfilePanel.vue'
 import SystemPanel from '@/components/SystemPanel.vue'
 import { api, describeError } from '@/lib/api'
 import { isNative, nativeSetting, saveNativeSettings } from '@/lib/native'
+import { APP_VERSION, checkForUpdate, openUpdate } from '@/lib/appUpdate'
 import { useAuthStore } from '@/stores/auth'
 
 // Account key (how phones sign in) and the phones that are signed in right now.
@@ -57,6 +58,13 @@ async function copy() {
 
 async function signOutDevice(id) {
   account.value = await api.delete(`/account/devices/${id}`)
+}
+
+const updateState = ref('') // '', 'checking', 'latest', or 'v1.0.x'
+async function checkUpdate() {
+  updateState.value = 'checking'
+  const u = await checkForUpdate()
+  updateState.value = u ? u.version : 'latest'
 }
 
 async function signOutHere() {
@@ -117,6 +125,14 @@ onMounted(load)
     <SystemPanel v-if="isNative" title="This phone" icon="activity">
       <div class="space-y-3 text-sm">
         <p class="text-slate-400">Server: <span class="break-all text-slate-200">{{ nativeSetting('server') }}</span></p>
+        <div class="flex flex-wrap items-center gap-2">
+          <p class="text-slate-400">App version: <span class="text-slate-200">{{ APP_VERSION }}</span></p>
+          <button v-if="updateState === '' || updateState === 'checking'" type="button" class="rounded-lg border border-slate-700 px-3 py-1 text-xs text-slate-300" :disabled="updateState === 'checking'" @click="checkUpdate">
+            {{ updateState === 'checking' ? 'Checking…' : 'Check for updates' }}
+          </button>
+          <span v-else-if="updateState === 'latest'" class="text-xs text-emerald-300">Up to date</span>
+          <button v-else type="button" class="rounded-lg bg-amber-400 px-3 py-1 text-xs font-semibold text-slate-950" @click="openUpdate">Install {{ updateState }}</button>
+        </div>
         <button type="button" class="flex items-center gap-2 rounded-lg border border-slate-700 px-3 py-1.5 text-slate-300 hover:text-red-300" @click="signOutHere">
           <AppIcon name="log-out" class="h-4 w-4" /> Sign this phone out
         </button>

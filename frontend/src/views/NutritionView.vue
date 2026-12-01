@@ -62,9 +62,11 @@ async function run(fn) {
 }
 
 async function saveGrams(entry, ev) {
-  const g = Number(ev.target.value)
+  // Meals from "My meals" are changed in portions; the server stores them as portions x 100.
+  const value = Number(ev.target.value)
+  const g = entry.is_meal ? Math.round(value * 100) : value
   if (!(g > 0) || g === entry.grams) {
-    ev.target.value = entry.grams
+    ev.target.value = entry.is_meal ? entry.portions : entry.grams
     return
   }
   await run(() => nutrition.updateEntry(entry.id, g))
@@ -133,8 +135,8 @@ onMounted(() => load(nutrition.date))
       </div>
 
       <form v-if="editingGoals" class="mt-4 flex flex-wrap items-end gap-3 rounded-lg bg-slate-800/60 p-4" @submit.prevent="saveGoals">
-        <label class="w-36"><span class="mb-1 block text-xs text-slate-400">Calories per day</span><input v-model="goalForm.kcal" type="number" min="800" max="10000" :class="input" aria-label="Calorie goal" /></label>
-        <label class="w-36"><span class="mb-1 block text-xs text-slate-400">Protein per day (g)</span><input v-model="goalForm.protein" type="number" min="10" max="600" :class="input" aria-label="Protein goal" /></label>
+        <label class="min-w-0 flex-1 sm:w-36 sm:flex-none"><span class="mb-1 block text-xs text-slate-400">Calories per day</span><input v-model="goalForm.kcal" type="number" min="800" max="10000" :class="input" aria-label="Calorie goal" /></label>
+        <label class="min-w-0 flex-1 sm:w-36 sm:flex-none"><span class="mb-1 block text-xs text-slate-400">Protein per day (g)</span><input v-model="goalForm.protein" type="number" min="10" max="600" :class="input" aria-label="Protein goal" /></label>
         <button type="submit" class="rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400">Save goals</button>
         <button type="button" class="px-2 py-2 text-sm text-slate-400 hover:text-white" @click="editingGoals = false">Cancel</button>
         <p class="basis-full text-xs text-slate-500">Calories count as "on target" within ±10% of your goal. Protein only needs to reach its goal.</p>
@@ -162,21 +164,24 @@ onMounted(() => load(nutrition.date))
 
     <div class="grid gap-5 lg:grid-cols-12">
       <SystemPanel title="Add food" icon="utensils" class="lg:col-span-7">
-        <FoodPicker :recent="d.recent_foods" :add-fn="nutrition.addEntry" />
+        <FoodPicker :recent="d.recent_foods" :meals="d.meals ?? []" :entries="d.entries" :add-fn="nutrition.addEntry" />
       </SystemPanel>
 
       <SystemPanel :title="d.is_today ? 'Eaten today' : 'Eaten that day'" icon="scroll" class="lg:col-span-5">
-        <p v-if="!d.entries.length" class="py-6 text-center text-sm text-slate-500">Your list is empty. Search a food and add it.</p>
+        <p v-if="!d.entries.length" class="py-6 text-center text-sm text-slate-500">Your list is empty. Search a food, or add one of your meals.</p>
         <ul v-else class="space-y-1.5">
           <li v-for="e in d.entries" :key="e.id" class="flex items-center gap-2 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2">
             <div class="min-w-0 flex-1">
               <div class="truncate text-sm text-slate-100">{{ e.name }}</div>
               <div class="text-xs text-slate-500">{{ e.kcal }} kcal · {{ e.protein }} g protein</div>
             </div>
-            <label class="flex items-center gap-1 text-xs text-slate-500">
+            <label v-if="e.is_meal" class="flex shrink-0 items-center gap-1 text-xs text-slate-500">
+              <input :value="e.portions" type="number" min="0.1" max="20" step="0.5" inputmode="decimal" class="w-14 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-right text-sm text-slate-100 focus:border-cyan-500 focus:outline-none" :aria-label="`Portions of ${e.name}`" @change="saveGrams(e, $event)" /> ×
+            </label>
+            <label v-else class="flex shrink-0 items-center gap-1 text-xs text-slate-500">
               <input :value="e.grams" type="number" min="1" max="5000" step="any" class="w-16 rounded-md border border-slate-700 bg-slate-950 px-2 py-1 text-right text-sm text-slate-100 focus:border-cyan-500 focus:outline-none" :aria-label="`Grams of ${e.name}`" @change="saveGrams(e, $event)" /> g
             </label>
-            <button type="button" class="flex items-center gap-1 rounded-md p-1.5 text-xs" :class="confirmId === e.id ? 'bg-red-500/20 text-red-200' : 'text-slate-500 hover:text-red-300'" :aria-label="`Remove ${e.name}`" @click="remove(e.id)">
+            <button type="button" class="flex shrink-0 items-center gap-1 rounded-md p-1.5 text-xs" :class="confirmId === e.id ? 'bg-red-500/20 text-red-200' : 'text-slate-500 hover:text-red-300'" :aria-label="`Remove ${e.name}`" @click="remove(e.id)">
               <AppIcon name="trash" class="h-4 w-4" /><span v-if="confirmId === e.id">Sure?</span>
             </button>
           </li>
@@ -187,13 +192,13 @@ onMounted(() => load(nutrition.date))
 
     <!-- week -->
     <SystemPanel title="Last 7 days" icon="activity">
-      <div class="grid grid-cols-7 gap-2">
-        <button v-for="w in d.week" :key="w.date" type="button" class="flex flex-col items-center gap-1.5 rounded-lg border p-2 transition-colors hover:border-slate-500" :class="w.date === d.date ? 'border-cyan-500 bg-cyan-500/5' : 'border-slate-800'" :aria-label="`${w.date}: ${w.kcal} kcal, ${w.protein} g protein${w.day_ok ? ', both goals hit' : ''}`" @click="load(w.date)">
+      <div class="grid grid-cols-7 gap-1 sm:gap-2">
+        <button v-for="w in d.week" :key="w.date" type="button" class="flex flex-col items-center gap-1.5 rounded-lg border px-0.5 py-2 transition-colors hover:border-slate-500 sm:p-2" :class="w.date === d.date ? 'border-cyan-500 bg-cyan-500/5' : 'border-slate-800'" :aria-label="`${w.date}: ${w.kcal} kcal, ${w.protein} g protein${w.day_ok ? ', both goals hit' : ''}`" @click="load(w.date)">
           <span class="text-xs text-slate-500">{{ dayName(w.date) }}</span>
           <span class="relative flex h-16 w-5 items-end overflow-hidden rounded bg-slate-800">
             <span class="w-full rounded" :class="w.day_ok ? 'bg-emerald-400' : 'bg-slate-500'" :style="{ height: Math.min(100, (w.kcal / maxKcal) * 100) + '%' }"></span>
           </span>
-          <span class="text-[11px] text-slate-400 tabular-nums">{{ w.kcal || '–' }}</span>
+          <span class="text-[10px] text-slate-400 tabular-nums sm:text-[11px]">{{ w.kcal || '–' }}</span>
           <span class="flex h-4 items-center"><AppIcon v-if="w.day_ok" name="check" class="h-3.5 w-3.5 text-emerald-400" /></span>
         </button>
       </div>

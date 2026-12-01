@@ -1,5 +1,6 @@
 <script setup>
-import { ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { checkForUpdate, openUpdate } from '@/lib/appUpdate'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'
 import AppIcon from '@/components/AppIcon.vue'
 import UserAvatar from '@/components/UserAvatar.vue'
@@ -21,6 +22,12 @@ const route = useRoute()
 // Phone app: <main> is the scroller, so start each page at the top (the browser does this by itself).
 const scroller = ref(null)
 watch(() => route.name, () => scroller.value?.scrollTo(0, 0))
+
+// Phone app: tell me when GitHub has a newer APK (checked once per launch).
+const update = ref(null)
+onMounted(async () => {
+  if (isNative) update.value = await checkForUpdate()
+})
 
 const links = [
   { name: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
@@ -72,6 +79,13 @@ async function logout() {
         </div>
       </div>
     </header>
+
+    <div v-if="update" class="flex shrink-0 items-center gap-3 border-b border-amber-400/30 bg-amber-400/10 px-4 py-2 text-sm text-amber-100">
+      <AppIcon name="download" class="h-4 w-4 shrink-0" />
+      <span class="min-w-0 flex-1">Update {{ update.version }} is available</span>
+      <button type="button" class="shrink-0 rounded-md bg-amber-400 px-3 py-1 text-xs font-semibold text-slate-950" @click="openUpdate">Install</button>
+      <button type="button" class="shrink-0 text-amber-200/70" aria-label="Later" @click="update = null"><AppIcon name="x" class="h-4 w-4" /></button>
+    </div>
 
     <main ref="scroller" class="min-h-0 flex-1 space-y-5 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pt-4 pb-6">
       <RouterView />

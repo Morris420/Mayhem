@@ -1,11 +1,14 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
 import AppIcon from './AppIcon.vue'
+import MyMeals from './MyMeals.vue'
 import { api, ApiError, describeError } from '@/lib/api'
 
 // Find a food (search Open Food Facts / pick a recent one / type it in), choose how much, add it.
 const props = defineProps({
   recent: { type: Array, default: () => [] },
+  meals: { type: Array, default: () => [] },
+  entries: { type: Array, default: () => [] },
   // async ({ grams, food_id } | { grams, food }) => void  - throws on failure so errors show here
   addFn: { type: Function, required: true },
 })
@@ -92,13 +95,13 @@ async function add() {
 }
 
 const input = 'w-full rounded-lg border border-slate-700 bg-slate-900 px-3 py-2 text-sm text-slate-100 placeholder:text-slate-600 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 focus:outline-none'
-const tabs = [['search', 'Search'], ['recent', 'Recent'], ['manual', 'Type it in']]
+const tabs = [['search', 'Search'], ['recent', 'Recent'], ['meals', 'Meals'], ['manual', 'Type in']]
 </script>
 
 <template>
   <div class="space-y-4">
-    <div class="inline-flex rounded-lg bg-slate-800 p-0.5 text-sm" role="group" aria-label="How to find a food">
-      <button v-for="[k, label] in tabs" :key="k" type="button" :aria-pressed="tab === k" class="rounded-md px-3.5 py-1.5 font-medium transition-colors" :class="tab === k ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-slate-200'" @click="tab = k">{{ label }}</button>
+    <div class="grid grid-cols-4 rounded-lg bg-slate-800 p-0.5 text-sm sm:inline-grid" role="group" aria-label="How to find a food">
+      <button v-for="[k, label] in tabs" :key="k" type="button" :aria-pressed="tab === k" class="truncate rounded-md px-2 py-1.5 font-medium whitespace-nowrap transition-colors sm:px-3.5" :class="tab === k ? 'bg-slate-600 text-white' : 'text-slate-400 hover:text-slate-200'" @click="tab = k">{{ label }}</button>
     </div>
 
     <!-- search -->
@@ -134,6 +137,9 @@ const tabs = [['search', 'Search'], ['recent', 'Recent'], ['manual', 'Type it in
       </div>
     </div>
 
+    <!-- my meals -->
+    <MyMeals v-else-if="tab === 'meals'" :meals="meals" :entries="entries" />
+
     <!-- manual -->
     <form v-else class="grid grid-cols-2 gap-3 sm:grid-cols-4" @submit.prevent="useManual">
       <label class="col-span-2 sm:col-span-4"><span class="mb-1 block text-xs text-slate-400">Name</span><input v-model="manual.name" type="text" maxlength="160" placeholder="e.g. Mum's lasagne" :class="input" aria-label="Food name" /></label>
@@ -144,13 +150,13 @@ const tabs = [['search', 'Search'], ['recent', 'Recent'], ['manual', 'Type it in
     </form>
 
     <!-- amount -->
-    <form v-if="selected" class="flex flex-wrap items-end gap-3 rounded-xl border border-cyan-500/40 bg-cyan-500/5 p-4" @submit.prevent="add">
-      <div class="min-w-0 flex-1 basis-48">
+    <form v-if="selected && tab !== 'meals'" class="flex flex-wrap items-end gap-3 rounded-xl border border-cyan-500/40 bg-cyan-500/5 p-4" @submit.prevent="add">
+      <div class="min-w-0 basis-full sm:flex-1 sm:basis-48">
         <p class="truncate text-sm font-semibold text-white">{{ selected.label }}</p>
         <p class="text-xs text-slate-400">{{ selected.food.kcal_100g }} kcal · {{ selected.food.protein_100g }} g protein per 100 g</p>
       </div>
       <label class="w-28"><span class="mb-1 block text-xs text-slate-400">Amount (g)</span><input v-model="grams" type="number" min="1" max="5000" step="any" :class="input" aria-label="Amount in grams" /></label>
-      <p class="w-40 pb-2 text-sm text-slate-200" aria-live="polite"><template v-if="preview"><strong>{{ preview.kcal }}</strong> kcal · <strong>{{ preview.protein }}</strong> g protein</template></p>
+      <p class="min-w-0 flex-1 pb-2 text-sm text-slate-200 sm:w-40 sm:flex-none" aria-live="polite"><template v-if="preview"><strong>{{ preview.kcal }}</strong> kcal · <strong>{{ preview.protein }}</strong> g protein</template></p>
       <button type="submit" :disabled="!preview || adding" class="flex items-center gap-2 rounded-lg bg-cyan-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-cyan-400 disabled:opacity-40"><AppIcon name="plus" class="h-4 w-4" /> {{ adding ? 'Adding…' : 'Add to list' }}</button>
       <button type="button" class="pb-2 text-sm text-slate-400 hover:text-white" @click="selected = null">Cancel</button>
       <p v-if="error" role="alert" class="basis-full text-sm text-red-300">{{ error }}</p>

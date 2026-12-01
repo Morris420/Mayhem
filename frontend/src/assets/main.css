@@ -106,3 +106,10 @@ html.native body {
   touch-action: pan-x pan-y;
   -webkit-tap-highlight-color: transparent;
 }
+
+/* Grid items default to "at least as wide as their content". One long food name (with
+   `truncate`) then made a single-column grid wider than the phone screen. With min-width: 0
+   a grid item always fits its column and long text gets cut off with "…" instead. */
+.grid > * {
+  min-width: 0;
+}

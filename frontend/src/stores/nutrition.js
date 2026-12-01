@@ -30,6 +30,23 @@ export const useNutritionStore = defineStore('nutrition', () => {
     useToastStore().announceSkills(data.value.skill_level_ups)
   }
 
+  // My meals: meals you eat often, with their totals worked out once.
+  async function saveMeal(payload, id = null) {
+    const body = { ...payload, date: date.value }
+    data.value = id ? await api.put(`/nutrition/meals/${id}`, body) : await api.post('/nutrition/meals', body)
+  }
+
+  async function deleteMeal(id) {
+    data.value = await api.delete(`/nutrition/meals/${id}?date=${date.value}`)
+  }
+
+  async function logMeal(meal, portions = 1) {
+    data.value = await api.post(`/nutrition/meals/${meal.id}/log`, { portions, date: date.value })
+    useToastStore().push({ title: 'Added', message: `${meal.name} · ${Math.round(meal.kcal * portions)} kcal`, kind: 'success', icon: 'utensils' })
+    useToastStore().announceUnlocked(data.value.unlocked)
+    useToastStore().announceSkills(data.value.skill_level_ups)
+  }
+
   // Daily checklist: vitamins, fruit, vegetables... (extras, they don't change "goal hit")
   async function check(id, done) {
     data.value = await api.put(`/nutrition/checklist/${id}`, { done, date: date.value })
@@ -52,5 +69,5 @@ export const useNutritionStore = defineStore('nutrition', () => {
     date.value = toISO(new Date())
   }
 
-  return { data, date, load, setGoals, addEntry, updateEntry, deleteEntry, check, addChecklistItem, removeChecklistItem, reset }
+  return { data, date, load, setGoals, addEntry, updateEntry, deleteEntry, saveMeal, deleteMeal, logMeal, check, addChecklistItem, removeChecklistItem, reset }
 })
