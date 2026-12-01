@@ -104,7 +104,7 @@ run the same backend there, put Tailscale on it, and change the server address i
   foods you logged, so you can log the ingredients once and save them as a meal. Table `meal_presets`;
   logged meals are normal `meal_entries` with `is_meal = true` and grams = portions × 100.
 - **Updates**: the app checks GitHub on launch and shows "Update 1.0.x is available → Install". Your version is
-  under Profile → This phone. (Versions before 1.0.6 don't have this yet: install once by hand.)
+  under Profile → This phone. (Versions before 1.0.5 do not have this yet: install 1.0.5 once by hand.)
 
 ## How it works (for reference)
 - **No login on the phone.** `POST /api/device/link` (account key) or `POST /api/device/create`
