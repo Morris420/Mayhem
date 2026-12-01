@@ -6,6 +6,7 @@ use App\Models\ChecklistCheck;
 use App\Models\ChecklistItem;
 use App\Models\Food;
 use App\Models\MealEntry;
+use App\Models\MealPreset;
 use App\Support\AchievementEngine;
 use App\Support\DietRules;
 use App\Support\FoodSearch;
@@ -90,7 +91,8 @@ class NutritionController extends Controller
     public function update(Request $request, AchievementEngine $engine, int $entryId): JsonResponse
     {
         $entry = $request->user()->mealEntries()->findOrFail($entryId);
-        $data = $request->validate(['grams' => ['required', 'numeric', 'min:1', 'max:5000']]);
+        // Meals are changed in portions (sent as grams = portions x 100, see logMeal).
+        $data = $request->validate(['grams' => ['required', 'numeric', $entry->is_meal ? 'min:10' : 'min:1', $entry->is_meal ? 'max:2000' : 'max:5000']]);
 
         $entry->update(['grams' => $data['grams']] + $this->macros($entry->kcal_100g, $entry->protein_100g, (float) $data['grams']));
 
@@ -98,6 +100,72 @@ class NutritionController extends Controller
         $this->levelUps = app(\App\Support\SkillService::class)->refresh($request->user());
 
         return response()->json($this->payload($request, $entry->date));
+    }
+
+    // --- My meals: meals you eat often, logged in one tap --------------------
+
+    public function storeMeal(Request $request): JsonResponse
+    {
+        $request->user()->mealPresets()->create($this->validatedMeal($request));
+
+        return response()->json($this->payload($request, $this->date($request->input('date'))), 201);
+    }
+
+    public function updateMeal(Request $request, int $mealId): JsonResponse
+    {
+        $request->user()->mealPresets()->findOrFail($mealId)->update($this->validatedMeal($request));
+
+        return response()->json($this->payload($request, $this->date($request->input('date'))));
+    }
+
+    /** Entries you already logged from this meal stay in your history (they keep their numbers). */
+    public function destroyMeal(Request $request, int $mealId): JsonResponse
+    {
+        $request->user()->mealPresets()->findOrFail($mealId)->delete();
+
+        return response()->json($this->payload($request, $this->date($request->query('date'))));
+    }
+
+    /** Log a meal for a day: one portion by default, or e.g. 1.5. */
+    public function logMeal(Request $request, AchievementEngine $engine, int $mealId): JsonResponse
+    {
+        $user = $request->user();
+        $meal = $user->mealPresets()->findOrFail($mealId);
+        $data = $request->validate([
+            'date' => ['nullable', 'date_format:Y-m-d', 'before_or_equal:today'],
+            'portions' => ['nullable', 'numeric', 'min:0.1', 'max:20'],
+        ]);
+        $grams = round(($data['portions'] ?? 1) * 100, 2); // see the migration: 100 = one portion
+
+        $user->mealEntries()->create([
+            'meal_preset_id' => $meal->id,
+            'is_meal' => true,
+            'date' => $data['date'] ?? now()->toDateString(),
+            'name' => $meal->name,
+            'grams' => $grams,
+            'kcal_100g' => $meal->kcal,
+            'protein_100g' => $meal->protein,
+            ...$this->macros($meal->kcal, $meal->protein, $grams),
+        ]);
+
+        $this->unlocked = $engine->evaluate($user);
+        $this->levelUps = app(\App\Support\SkillService::class)->refresh($user);
+
+        return response()->json($this->payload($request, $this->date($data['date'] ?? null)), 201);
+    }
+
+    private function validatedMeal(Request $request): array
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:80'],
+            'description' => ['nullable', 'string', 'max:255'],
+            'kcal' => ['required', 'integer', 'between:0,5000'],
+            'protein' => ['required', 'numeric', 'between:0,500'],
+        ]);
+        $data['name'] = trim($data['name']);
+        $data['description'] = filled($data['description'] ?? null) ? trim($data['description']) : null;
+
+        return $data;
     }
 
     // --- daily checklist (vitamins, fruit, ...) -----------------------------
@@ -245,11 +313,17 @@ class NutritionController extends Controller
             'goals' => ['kcal' => $kcalGoal, 'protein' => $proteinGoal],
             'entries' => $entries->map(fn (MealEntry $e) => [
                 'id' => $e->id, 'name' => $e->name, 'grams' => $e->grams, 'kcal' => (int) round($e->kcal), 'protein' => round($e->protein, 1),
+                // a meal from "My meals": the amount is shown in portions instead of grams
+                'is_meal' => $e->is_meal,
+                'portions' => round($e->grams / 100, 2),
             ])->values(),
             'totals' => $totals,
             'status' => DietRules::status($totals['kcal'], $totals['protein'], $kcalGoal, $proteinGoal),
             'week' => $week,
             'streak' => $streak,
+            'meals' => $user->mealPresets()->orderBy('name')->get()->map(fn (MealPreset $m) => [
+                'id' => $m->id, 'name' => $m->name, 'description' => $m->description, 'kcal' => $m->kcal, 'protein' => $m->protein,
+            ])->values(),
             'recent_foods' => $foods->map(fn (Food $f) => [
                 'id' => $f->id, 'name' => $f->name, 'brand' => $f->brand, 'kcal_100g' => $f->kcal_100g,
                 'protein_100g' => $f->protein_100g, 'serving_g' => $f->serving_g,

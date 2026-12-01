@@ -70,6 +70,11 @@ class User extends Authenticatable
         return $this->hasMany(Food::class);
     }
 
+    public function mealPresets(): HasMany
+    {
+        return $this->hasMany(MealPreset::class);
+    }
+
     public function mealEntries(): HasMany
     {
         return $this->hasMany(MealEntry::class);

@@ -74,6 +74,10 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/nutrition/entries', [NutritionController::class, 'store']);
     Route::put('/nutrition/entries/{entry}', [NutritionController::class, 'update']);
     Route::delete('/nutrition/entries/{entry}', [NutritionController::class, 'destroy']);
+    Route::post('/nutrition/meals', [NutritionController::class, 'storeMeal']);
+    Route::put('/nutrition/meals/{meal}', [NutritionController::class, 'updateMeal']);
+    Route::delete('/nutrition/meals/{meal}', [NutritionController::class, 'destroyMeal']);
+    Route::post('/nutrition/meals/{meal}/log', [NutritionController::class, 'logMeal']);
     Route::post('/nutrition/checklist', [NutritionController::class, 'addChecklist']);
     Route::put('/nutrition/checklist/{item}', [NutritionController::class, 'check']);
     Route::delete('/nutrition/checklist/{item}', [NutritionController::class, 'removeChecklist']);
