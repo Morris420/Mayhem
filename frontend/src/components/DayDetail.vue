@@ -5,6 +5,7 @@ import AppIcon from './AppIcon.vue'
 import BodyPartIcon from './BodyPartIcon.vue'
 import { api, describeError } from '@/lib/api'
 import { TIER_META, fromISO } from '@/lib/tiers'
+import { habitColor } from '@/lib/habits'
 
 // The "journal" for one day: quests, workout, food, achievements.
 const props = defineProps({ date: { type: String, required: true } })
@@ -32,7 +33,7 @@ const kcalText = computed(() => {
 })
 const empty = computed(() => {
   const d = day.value
-  return d && !d.quests.items.length && !d.gym.trained && !d.gym.planned.length && !d.diet.logged && !d.achievements.length && !d.events.length
+  return d && !d.quests.items.length && !d.gym.trained && !d.gym.planned.length && !d.diet.logged && !d.achievements.length && !d.events.length && !d.habits?.length && !d.body
 })
 
 function onKey(e) {
@@ -112,6 +113,24 @@ watch(() => props.date, load)
           <details class="mt-2 text-sm"><summary class="cursor-pointer text-slate-400 hover:text-white">{{ day.diet.foods.length }} food{{ day.diet.foods.length === 1 ? '' : 's' }} logged</summary>
             <ul class="mt-1.5 space-y-1 text-xs text-slate-400"><li v-for="(f, i) in day.diet.foods" :key="i" class="flex justify-between gap-3"><span class="truncate">{{ f.name }} · {{ f.grams }} g</span><span class="tabular-nums">{{ f.kcal }} kcal</span></li></ul>
           </details>
+        </section>
+
+        <section v-if="day.habits?.length" aria-label="Habits">
+          <h3 class="mb-2 flex justify-between text-xs font-semibold tracking-wide text-slate-400 uppercase"><span>Habits</span><span>{{ day.habits.filter((h) => h.done).length }} / {{ day.habits.length }}</span></h3>
+          <ul class="flex flex-wrap gap-1.5">
+            <li v-for="h in day.habits" :key="h.id" class="flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs" :class="h.done ? [habitColor(h.color).ring, habitColor(h.color).soft, 'text-slate-100'] : 'border-slate-800 text-slate-500'">
+              <AppIcon :name="h.done ? 'check' : h.icon" class="h-3.5 w-3.5" :class="h.done ? habitColor(h.color).text : ''" />
+              {{ h.name }}<span v-if="h.target > 1" class="tabular-nums">· {{ h.count }}/{{ h.target }}</span>
+            </li>
+          </ul>
+        </section>
+
+        <section v-if="day.body" aria-label="Body">
+          <h3 class="mb-2 text-xs font-semibold tracking-wide text-slate-400 uppercase">Body</h3>
+          <p class="rounded-lg border border-slate-800 bg-slate-900/60 px-3 py-2 text-sm text-slate-300">
+            <template v-if="day.body.weight != null"><strong class="text-slate-100">{{ day.body.weight }} kg</strong></template>
+            <template v-for="m in [['body_fat', 'Body fat', '%'], ['waist', 'Waist', ' cm'], ['chest', 'Chest', ' cm'], ['arms', 'Arms', ' cm'], ['hips', 'Hips', ' cm']]" :key="m[0]"><template v-if="day.body[m[0]] != null"> · {{ m[1] }} {{ day.body[m[0]] }}{{ m[2] }}</template></template>
+          </p>
         </section>
 
         <section aria-label="Calendar events">

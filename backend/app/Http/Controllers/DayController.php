@@ -2,9 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\BodyLog;
 use App\Models\ChecklistCheck;
 use App\Models\ExerciseLog;
 use App\Models\GoogleEvent;
+use App\Models\HabitCheck;
 use App\Models\MealEntry;
 use App\Support\DietRules;
 use App\Support\QuestPlanner;
@@ -40,8 +42,22 @@ class DayController extends Controller
             ->map(fn ($a) => ['id' => $a->id, 'name' => $a->name, 'description' => $a->description, 'icon' => $a->icon, 'tier' => $a->tier])
             ->values();
 
+        // Habits that applied that day (created by then, not archived, on that weekday).
+        $habitCounts = HabitCheck::where('user_id', $user->id)->whereDate('date', $date)->pluck('count', 'habit_id');
+        $habits = $user->habits()->whereNull('archived_at')->orderBy('sort')->get()
+            ->filter(fn ($h) => $h->created_at->copy()->startOfDay()->lte($day) && ($h->occursOnWeekday($day->isoWeekday()) || isset($habitCounts[$h->id])))
+            ->map(fn ($h) => [
+                'id' => $h->id, 'name' => $h->name, 'icon' => $h->icon, 'color' => $h->color,
+                'target' => $h->target, 'unit' => $h->unit,
+                'count' => (int) ($habitCounts[$h->id] ?? 0),
+                'done' => ($habitCounts[$h->id] ?? 0) >= $h->target,
+            ])->values();
+        $body = BodyLog::where('user_id', $user->id)->whereDate('date', $date)->first();
+
         return response()->json([
             'date' => $date,
+            'habits' => $habits,
+            'body' => $body ? $body->only(BodyLog::MEASURES) : null,
             'is_today' => $day->isSameDay(now()),
             'is_future' => $day->isFuture(),
             'quests' => $quests,

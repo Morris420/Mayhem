@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AchievementController;
 use App\Http\Controllers\AuthController;
+use App\Http\Controllers\BodyController;
 use App\Http\Controllers\BriefcaseController;
 use App\Http\Controllers\CalendarController;
 use App\Http\Controllers\CoachController;
@@ -10,6 +11,7 @@ use App\Http\Controllers\DayController;
 use App\Http\Controllers\DeviceController;
 use App\Http\Controllers\GoogleController;
 use App\Http\Controllers\GymController;
+use App\Http\Controllers\HabitController;
 use App\Http\Controllers\NutritionController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\TaskController;
@@ -67,6 +69,18 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::delete('/gym/logs/{log}', [GymController::class, 'destroyLog']);
     Route::put('/gym/exercises/{exercise}/note', [GymController::class, 'note']);
     Route::put('/gym/days/{date}', [GymController::class, 'day']);
+
+    Route::get('/habits', [HabitController::class, 'index']);
+    Route::post('/habits', [HabitController::class, 'store']);
+    Route::put('/habits/order', [HabitController::class, 'order']);
+    Route::put('/habits/{habit}', [HabitController::class, 'update']);
+    Route::delete('/habits/{habit}', [HabitController::class, 'destroy']);
+    Route::post('/habits/{habit}/check', [HabitController::class, 'check']);
+
+    Route::get('/body', [BodyController::class, 'index']);
+    Route::put('/body/goal', [BodyController::class, 'goal']);
+    Route::put('/body/{date}', [BodyController::class, 'upsert']);
+    Route::delete('/body/{date}', [BodyController::class, 'destroy']);
 
     Route::get('/nutrition', [NutritionController::class, 'index']);
     Route::put('/nutrition/goals', [NutritionController::class, 'goals']);

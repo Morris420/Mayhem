@@ -32,6 +32,7 @@ const router = createRouter({
           ? { path: 'briefcase', redirect: { name: 'dashboard' } }
           : { path: 'briefcase', name: 'briefcase', component: () => import('@/views/BriefcaseView.vue') },
         { path: 'coach', name: 'coach', component: () => import('@/views/CoachView.vue') },
+        { path: 'habits', name: 'habits', component: () => import('@/views/HabitsView.vue') },
         { path: 'quests', name: 'quests', component: () => import('@/views/QuestBuilderView.vue') },
         { path: 'account', name: 'account', component: () => import('@/views/AccountView.vue') },
       ],

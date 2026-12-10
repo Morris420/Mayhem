@@ -4,10 +4,12 @@ namespace App\Http\Controllers;
 
 use App\Http\Resources\UserResource;
 use App\Models\Achievement;
+use App\Models\BodyLog;
 use App\Models\CoachProposal;
 use App\Models\TaskCompletion;
 use App\Models\User;
 use App\Support\AchievementEngine;
+use App\Support\HabitStats;
 use App\Support\Progression;
 use App\Support\QuestPlanner;
 use App\Support\SkillService;
@@ -51,7 +53,36 @@ class DashboardController extends Controller
             'tiers' => $this->tiers($user),
             'activity' => $this->activity($byDate, $today),
             'achievements' => $achievements,
+            'habits' => $this->habitsToday($user),
+            'body' => $this->bodySummary($user),
         ]);
+    }
+
+    /** Today's habits for the dashboard card (the Habits page has the full picture). */
+    private function habitsToday(User $user): array
+    {
+        $stats = new HabitStats;
+        $counts = $stats->countsFor($user);
+
+        return $user->habits()->whereNull('archived_at')->orderBy('sort')->orderBy('id')->get()
+            ->filter(fn ($h) => $h->occursOnWeekday(now()->isoWeekday()))
+            ->map(function ($h) use ($stats, $counts) {
+                $s = $stats->summary($h, $counts->get($h->id, collect()));
+
+                return [
+                    'id' => $h->id, 'name' => $h->name, 'icon' => $h->icon, 'color' => $h->color,
+                    'target' => $h->target, 'unit' => $h->unit,
+                    'count' => $s['today']['count'], 'done' => $s['today']['done'], 'streak' => $s['streak'],
+                ];
+            })->values()->all();
+    }
+
+    /** Latest weigh-in and the goal, for the dashboard. */
+    private function bodySummary(User $user): ?array
+    {
+        $last = BodyLog::where('user_id', $user->id)->whereNotNull('weight')->orderByDesc('date')->first();
+
+        return $last ? ['weight' => $last->weight, 'date' => $last->date->toDateString(), 'goal' => $user->goal_weight] : null;
     }
 
     public function skills(Request $request, SkillService $skillService): JsonResponse

@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\DB;
  * Turns everything you do into skill XP.
  *
  * Sources: quests (their tier XP goes to the quest's skill), gym (a workout day and every personal
- * record feed Strength), diet (a day on target feeds Stamina). refresh() rebuilds what you *should*
+ * record feed Strength), diet (a day on target feeds Stamina), habits (each day a habit is done
+ * feeds the habit's skill, Discipline by default). refresh() rebuilds what you *should*
  * have from your history and adds whatever is missing, so it is safe to call as often as you like
  * and never counts anything twice (the unique `ref` column guards that).
  */
@@ -47,7 +48,7 @@ class SkillService
         }
 
         // Gym / diet XP follows the history: delete a workout and its XP goes with it.
-        $stale = $have->filter(fn ($id, $ref) => ! isset($wanted[$ref]) && preg_match('/^(g|gp|d):/', $ref))->values();
+        $stale = $have->filter(fn ($id, $ref) => ! isset($wanted[$ref]) && preg_match('/^(g|gp|d|h):/', $ref))->values();
         if ($stale->isNotEmpty()) {
             SkillXp::whereIn('id', $stale)->delete();
         }
@@ -124,6 +125,10 @@ class SkillService
             if ($day['ok']) {
                 $wanted["d:{$date}"] = ['skill_id' => $stamina, 'amount' => self::DIET_DAY_XP, 'source' => 'diet', 'date' => $date];
             }
+        }
+
+        foreach ((new HabitStats)->doneDays($user) as ['habit' => $habit, 'date' => $date]) {
+            $wanted["h:{$habit->id}:{$date}"] = ['skill_id' => $habit->skill_id ?: $discipline, 'amount' => HabitStats::DAY_XP, 'source' => 'habit', 'date' => $date];
         }
 
         return $wanted;

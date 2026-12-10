@@ -12,6 +12,7 @@ import SkillsPanel from '@/components/SkillsPanel.vue'
 import AchievementGrid from '@/components/AchievementGrid.vue'
 import AppIcon from '@/components/AppIcon.vue'
 import PhysiqueFigure from '@/components/PhysiqueFigure.vue'
+import DashboardHabits from '@/components/DashboardHabits.vue'
 import { describeError } from '@/lib/api'
 import { skillColor } from '@/lib/skills'
 import { TIER_META, TIER_XP, describeSchedule } from '@/lib/tiers'
@@ -107,6 +108,13 @@ onMounted(() => {
           <TodayList :pending="game.pendingToday" :done="game.doneToday" :busy-id="busyId" @complete="complete" />
         </SystemPanel>
 
+        <SystemPanel v-if="game.dashboard.habits" title="Habits" icon="flame" accent="amber" data-testid="dashboard-habits">
+          <template #aside>
+            <RouterLink :to="{ name: 'habits' }" class="text-xs text-slate-400 hover:text-white">All habits →</RouterLink>
+          </template>
+          <DashboardHabits :habits="game.dashboard.habits" />
+        </SystemPanel>
+
         <SystemPanel title="Activity" icon="activity">
           <ActivityChart :data="game.dashboard.activity" />
         </SystemPanel>
@@ -181,6 +189,20 @@ onMounted(() => {
             <MacroBar label="Calories" unit="kcal" :value="nutrition.data.totals.kcal" :goal="nutrition.data.goals.kcal" :state="nutrition.data.status.kcal.state" />
             <MacroBar label="Protein" unit="g" :value="nutrition.data.totals.protein" :goal="nutrition.data.goals.protein" :state="nutrition.data.status.protein.reached ? 'on' : 'under'" />
           </div>
+        </SystemPanel>
+
+        <SystemPanel title="Body" icon="scale">
+          <template #aside>
+            <RouterLink :to="{ name: 'gym', query: { tab: 'body' } }" class="text-xs text-slate-400 hover:text-white">Log →</RouterLink>
+          </template>
+          <div v-if="game.dashboard.body" class="flex items-baseline justify-between gap-3">
+            <p class="text-2xl font-bold text-white">{{ game.dashboard.body.weight }}<span class="ml-1 text-sm font-normal text-slate-400">kg</span></p>
+            <p class="text-right text-xs text-slate-400">
+              {{ new Date(game.dashboard.body.date + 'T00:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) }}
+              <template v-if="game.dashboard.body.goal"><br />goal <span class="text-emerald-300">{{ game.dashboard.body.goal }} kg</span></template>
+            </p>
+          </div>
+          <p v-else class="text-sm text-slate-400">Track your weight and measurements. <RouterLink :to="{ name: 'gym', query: { tab: 'body' } }" class="text-cyan-300 hover:text-cyan-200">First weigh-in →</RouterLink></p>
         </SystemPanel>
 
         <SystemPanel title="Skills" icon="sparkles">

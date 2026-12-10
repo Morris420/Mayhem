@@ -20,6 +20,8 @@ class AchievementEngine
         'gym_week_days' => 'days in one week',
         'diet_days_ok' => 'days on target',
         'diet_streak' => 'days in a row',
+        'habit_days' => 'habit check-ins',
+        'habit_best_streak' => 'days in a row',
     ];
 
     /** @return array<string, int> current value of every rule */
@@ -50,7 +52,7 @@ class AchievementEngine
             'gym_week_days' => (int) $bestWeek,
             'diet_days_ok' => $diet->where('ok', true)->count(),
             'diet_streak' => $this->longestRun($diet->filter(fn ($d) => $d['ok'])->keys()),
-        ];
+        ] + (new HabitStats)->metrics($user);
     }
 
     /**

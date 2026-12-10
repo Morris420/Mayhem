@@ -36,6 +36,13 @@ class AchievementSeeder extends Seeder
             ['iron-chef', 'Iron Chef', 'Hit both nutrition goals 7 days in a row.', 'utensils', 'A', 'diet_streak', 7],
             ['protein-pro', 'Protein Pro', 'Hit both nutrition goals on 30 days in total.', 'utensils', 'B', 'diet_days_ok', 30],
             ['unbroken-fuel', 'Unbroken Fuel', 'Hit both nutrition goals 30 days in a row.', 'flame', 'S', 'diet_streak', 30],
+
+            // automatic: habits
+            ['first-step', 'First Step', 'Complete a habit for the first time.', 'check', 'E', 'habit_days', 1],
+            ['seven-days-straight', 'Seven Days Straight', 'Keep a habit going 7 days in a row.', 'flame', 'D', 'habit_best_streak', 7],
+            ['hundred-marks', 'Hundred Marks', 'Complete habits 100 times.', 'target', 'B', 'habit_days', 100],
+            ['iron-will', 'Iron Will', 'Keep a habit going 30 days in a row.', 'zap', 'A', 'habit_best_streak', 30],
+            ['unbreakable', 'Unbreakable', 'Keep a habit going 100 days in a row.', 'medal', 'S', 'habit_best_streak', 100],
         ];
     }
 

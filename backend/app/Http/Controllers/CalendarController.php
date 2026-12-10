@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\GoogleEvent;
+use App\Models\HabitCheck;
 use App\Support\DietRules;
 use App\Support\GymPlanner;
 use App\Support\QuestPlanner;
@@ -39,7 +40,20 @@ class CalendarController extends Controller
             ->whereDate('start_date', '<=', $end->toDateString())->whereDate('end_date', '>=', $start->toDateString())
             ->orderByRaw('start_time is null desc')->orderBy('start_time')->get();
 
+        // Habits per day: how many applied and how many were done.
+        $habits = $user->habits()->whereNull('archived_at')->get();
+        $habitChecks = HabitCheck::where('user_id', $user->id)
+            ->whereBetween('date', [$start->toDateString(), $end->toDateString()])->get(['habit_id', 'date', 'count'])
+            ->groupBy(fn ($c) => $c->date->toDateString());
+
         foreach ($list as &$day) {
+            $d = Carbon::parse($day['date']);
+            $due = $habits->filter(fn ($h) => $h->created_at->copy()->startOfDay()->lte($d) && $h->occursOnWeekday($d->isoWeekday()));
+            $checks = $habitChecks->get($day['date'], collect())->keyBy('habit_id');
+            $day['habits'] = $due->isEmpty() ? null : [
+                'due' => $due->count(),
+                'done' => $due->filter(fn ($h) => ($checks[$h->id]->count ?? 0) >= $h->target)->count(),
+            ];
             $day['events'] = $events->filter(fn ($e) => $e->start_date->toDateString() <= $day['date'] && $e->end_date->toDateString() >= $day['date'])
                 ->map->present()->values()->all();
             $t = $diet->get($day['date']);

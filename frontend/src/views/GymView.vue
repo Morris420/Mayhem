@@ -5,6 +5,8 @@ import BodyPartIcon from '@/components/BodyPartIcon.vue'
 import ExerciseCard from '@/components/ExerciseCard.vue'
 import ExerciseForm from '@/components/ExerciseForm.vue'
 import PhysiqueFigure from '@/components/PhysiqueFigure.vue'
+import BodyPanel from '@/components/BodyPanel.vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useGymStore } from '@/stores/gym'
 import { useToastStore } from '@/stores/toasts'
 import { describeError } from '@/lib/api'
@@ -109,10 +111,24 @@ async function run(fn) {
 }
 
 onMounted(load)
+
+// Training | Body tabs; the tab lives in the URL (?tab=body) so the dashboard can link to it.
+const route = useRoute()
+const router = useRouter()
+const tab = computed(() => (route.query.tab === 'body' ? 'body' : 'training'))
+const setTab = (t) => router.replace({ query: { ...route.query, tab: t === 'body' ? 'body' : undefined } })
 </script>
 
 <template>
-  <div v-if="loadError" class="rounded-xl border border-red-500/40 bg-red-500/10 p-6 text-center text-sm text-red-300">
+  <div class="mb-5 inline-flex rounded-lg border border-slate-800 bg-slate-900/60 p-1 text-sm" role="tablist">
+    <button v-for="t in [{ id: 'training', label: 'Training', icon: 'dumbbell' }, { id: 'body', label: 'Body', icon: 'scale' }]" :key="t.id" type="button" role="tab" :aria-selected="tab === t.id" class="flex items-center gap-1.5 rounded-md px-4 py-1.5" :class="tab === t.id ? 'bg-slate-700 font-semibold text-white' : 'text-slate-400 hover:text-white'" @click="setTab(t.id)">
+      <AppIcon :name="t.icon" class="h-4 w-4" />{{ t.label }}
+    </button>
+  </div>
+
+  <BodyPanel v-if="tab === 'body'" />
+
+  <div v-else-if="loadError" class="rounded-xl border border-red-500/40 bg-red-500/10 p-6 text-center text-sm text-red-300">
     {{ loadError }} <button type="button" class="ml-3 underline" @click="load">Retry</button>
   </div>
 

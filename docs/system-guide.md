@@ -3,7 +3,7 @@
 What every part of the application does, why it exists, and how the code behind it is put
 together. Written to be read straight through by someone who has never seen the repository.
 
-Last updated: 25 November 2026 (arena M1). If a detail here disagrees with the code, the code is right —
+Last updated: 10 December 2026 (habits and body tracking). If a detail here disagrees with the code, the code is right —
 tell me and I will fix the document.
 
 ---
@@ -80,9 +80,9 @@ Browser
         MySQL
 ```
 
-**Why decoupled.** The frontend is replaceable and the API is reusable: a phone app or the
-coming arena game talks to the same endpoints. It also forces a discipline that pays off when
-the browser stops being trustworthy — in the game, and in any future multi-user deployment.
+**Why decoupled.** The frontend is replaceable and the API is reusable: the phone app talks to
+the same endpoints. It also forces a discipline that pays off when the browser stops being
+trustworthy — in any future multi-user deployment.
 
 **The rule that matters most: the client never decides anything that counts.** The browser does
 not send how much XP a quest is worth, it sends "I finished quest 12". The server looks up the
@@ -125,6 +125,8 @@ users ──┬── tasks ──── task_completions
         ├── exercises ── exercise_logs
         ├── foods, meal_entries
         ├── checklist_items ── checklist_checks
+        ├── habits ── habit_checks ... one row per habit per day (count)
+        ├── body_logs ............... one row per day: weight + measurements
         ├── briefcase_items ......... self-referencing tree (parent_id)
         ├── google_connection, google_events, google_pushed
         └── coach_messages ── coach_proposals
@@ -139,8 +141,8 @@ Three decisions worth calling out:
 XP never retroactively change. A deleted quest still counts in the "cleared by tier" chart.
 
 **Skill XP is a ledger, not a counter.** Every award is a row with a `ref` such as `q:41`
-(completion 41), `g:2026-11-20` (a workout that day), `gp:88` (a personal record) or
-`d:2026-11-20` (a day on target), with a unique index on `(user_id, ref)`. Levels are derived by
+(completion 41), `g:2026-11-20` (a workout that day), `gp:88` (a personal record),
+`d:2026-11-20` (a day on target) or `h:7:2026-11-20` (habit 7 completed that day), with a unique index on `(user_id, ref)`. Levels are derived by
 summing. This makes awards idempotent — `refresh()` can run on every request without ever
 double-paying — and lets gym and diet XP be *withdrawn* when the underlying log is deleted.
 Quest XP is never withdrawn, because you did do the thing.
@@ -450,8 +452,40 @@ tier bars, and the physique figure linking to the gym.
 
 The same Vue app, wrapped with Capacitor into an Android app that talks to the backend on your Mac through
 Tailscale. No login: the phone links to your account with an **account key** and gets a Sanctum bearer
-token. Full guide and code map: `docs/phone-app.md`. (The arena game that used to be here was removed on
-30 Nov 2026; its design docs remain in `docs/arena-*.md`.)
+token. Full guide and code map: `docs/phone-app.md`. The arena game was removed on 30 Nov 2026 and
+scrapped for good on 10 Dec 2026; its code and design docs live on the `arena` branch only.
+
+### 5.14 Habits
+
+Small daily things — water, reading, sleep, stretching — kept as streaks. Page: `/habits`.
+
+- **A habit** has a name, icon, colour, a **target** per day (1 = a simple check; 8 with unit
+  "glasses" = a counter) and optional **weekdays** (empty = every day). It trains one skill
+  (default Discipline).
+- **Checking in** is `POST /api/habits/{id}/check`: no count = one more, `count: 0` clears the day.
+  The last 7 days can be fixed (`HabitController::BACKFILL_DAYS`); future days cannot.
+- **Streaks** (`app/Support/HabitStats.php`): walk back from today counting days the target was
+  reached. Unscheduled weekdays are skipped, never break it; today only adds, so the streak does
+  not drop to 0 in the morning. Also best streak, 30-day completion rate and a 26-week heatmap.
+- **XP and achievements**: each completed day writes `h:{habit}:{date}` worth
+  `HabitStats::DAY_XP` (10) to the habit's skill, and is withdrawn if you undo it. Five
+  achievements: First Step, Seven Days Straight, Hundred Marks, Iron Will (30), Unbreakable (100).
+- **Archiving** hides a habit from today and the calendar but keeps its history; deleting removes it.
+- Shown on the dashboard (tap to check in), as a flame badge per day in the calendar, and in the
+  day journal.
+
+### 5.15 Body tracking
+
+Weight and tape measurements, under Gym → **Body** (`/gym?tab=body`).
+
+- One `body_logs` row per day: weight, body fat %, waist, chest, arms, hips — all optional.
+  `PUT /api/body/{date}` saves whatever is sent; a day with every field cleared is deleted.
+- **Trend**: daily weight bounces 1–2 kg on water alone, so the chart and stats use an
+  exponential moving average (`BodyController::TREND_ALPHA` = 0.25). The 7- and 30-day changes
+  compare trend values, not raw weigh-ins.
+- **Goal weight** lives on the user (`PUT /api/body/goal`); the chart draws it dashed and the
+  stats show how far is left. Changes towards the goal are green, away from it amber.
+- The latest weigh-in shows on the dashboard; the day journal shows that day's entry.
 
 ## 6. Cross-cutting concerns
 
@@ -476,23 +510,22 @@ get "today", because it returns the UTC day and is wrong after 01:00 local — a
 test harness the moment we crossed midnight. *Known limit: the timezone is global, not per user.
 That is the first thing to fix before other people use the app.*
 
-**Testing.** 111 backend tests cover each feature's behaviour, not its implementation: the quest
+**Testing.** 149 backend tests cover each feature's behaviour, not its implementation: the quest
 lifecycle, scheduling edge cases, auto-achievements, nutrition, gym, Briefcase limits and
 permissions, Google sync against a faked Google, and the coach against a fake provider plus a
 faked Gemini to prove the request shape. The browser suite (Playwright) lives in
 `frontend/e2e/` and runs with `npm run test:e2e`: it boots Laravel on a throwaway SQLite file,
-serves the built app, and fails on any console error, failed request or 5xx. Today it covers the
-arena and the nav at six widths; the earlier System walkthrough (register, quests, workout, food,
-calendar, coach) lived outside the repo and is still to be rebuilt there. Frontend unit tests
-cover the API client, the chart and the arena simulation.
+serves the built app, and fails on any console error, failed request or 5xx. Today it covers habits,
+body tracking and the nav at six widths; the earlier System walkthrough (register, quests,
+workout, food, calendar, coach) is still to be rebuilt there. Frontend unit tests cover the API
+client and the chart.
 
 **Code conventions.** Models are thin and declare fillable fields with the PHP attribute
 `#[Fillable([...])]`. Logic lives in `app/Support`. Numbers that might be tuned live in a class
 of constants (`Progression`, `SkillCurve`, `DietRules`, `AchievementEngine`). Comments explain
 intent. Pint formats PHP; Prettier and ESLint handle the frontend. Icons are inline SVG paths in
 one component rather than an icon library, and charts are hand-drawn SVG. The app itself has
-three runtime dependencies (Vue, Pinia, Vue Router); the arena adds three.js, which only loads
-on its page.
+three runtime dependencies (Vue, Pinia, Vue Router).
 
 ---
 
@@ -504,7 +537,6 @@ on its page.
   anything multiplayer.
 - **Per-user timezones**, a weekly report, JSON export, rest-day-aware streaks, and a PWA install
   — all queued for the wrap-up session.
-- **The rest of the arena** (M2–M5: the hunter figure, real stats, the boss, rewards). See 5.13.
 
 ---
 
@@ -525,3 +557,7 @@ on its page.
 | Coach provider, model and daily caps | `backend/.env` |
 | Google sync window and push horizon | the constants at the top of `GoogleCalendarSync` |
 | Briefcase file types and limits | the constants at the top of `BriefcaseItem` |
+| Habit XP per day, streak and heatmap rules | `app/Support/HabitStats.php` |
+| Habit icons, colours and backfill window | `Habit::ICONS`, `Habit::COLORS`, `HabitController::BACKFILL_DAYS` |
+| Habit quick-start suggestions | `frontend/src/lib/habits.js` |
+| How smooth the weight trend is | `BodyController::TREND_ALPHA` |

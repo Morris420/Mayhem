@@ -42,12 +42,28 @@ class User extends Authenticatable
         return [
             'password' => 'hashed',
             'account_key_created_at' => 'datetime',
+            'goal_weight' => 'float',
         ];
     }
 
     public function briefcaseItems(): HasMany
     {
         return $this->hasMany(BriefcaseItem::class);
+    }
+
+    public function habits(): HasMany
+    {
+        return $this->hasMany(Habit::class);
+    }
+
+    public function habitChecks(): HasMany
+    {
+        return $this->hasMany(HabitCheck::class);
+    }
+
+    public function bodyLogs(): HasMany
+    {
+        return $this->hasMany(BodyLog::class);
     }
 
     public function gymDayPlans(): HasMany

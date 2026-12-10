@@ -7,6 +7,8 @@ import UserAvatar from '@/components/UserAvatar.vue'
 import ToastStack from '@/components/ToastStack.vue'
 import { useAuthStore } from '@/stores/auth'
 import { useGameStore } from '@/stores/game'
+import { useHabitsStore } from '@/stores/habits'
+import { useBodyStore } from '@/stores/body'
 import { useGymStore } from '@/stores/gym'
 import { useNutritionStore } from '@/stores/nutrition'
 import { useCoachStore } from '@/stores/coach'
@@ -32,6 +34,7 @@ onMounted(async () => {
 const links = [
   { name: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
   { name: 'calendar', label: 'Calendar', icon: 'calendar' },
+  { name: 'habits', label: 'Habits', icon: 'flame' },
   { name: 'quests', label: 'Quests', icon: 'scroll' },
   { name: 'gym', label: 'Gym', icon: 'dumbbell' },
   { name: 'nutrition', label: 'Nutrition', icon: 'utensils' },
@@ -46,13 +49,15 @@ const tabs = [
   { name: 'calendar', label: 'Calendar', icon: 'calendar' },
   { name: 'gym', label: 'Gym', icon: 'dumbbell' },
   { name: 'nutrition', label: 'Food', icon: 'utensils' },
-  { name: 'quests', label: 'Quests', icon: 'scroll' },
+  { name: 'habits', label: 'Habits', icon: 'flame' },
 ]
 
 async function logout() {
   await auth.logout()
   game.reset()
   useGymStore().reset()
+  useHabitsStore().reset()
+  useBodyStore().reset()
   useNutritionStore().reset()
   useCoachStore().reset()
   useGoogleStore().reset()
@@ -74,6 +79,7 @@ async function logout() {
           </span>
         </RouterLink>
         <div class="flex items-center gap-1">
+          <RouterLink :to="{ name: 'quests' }" aria-label="Quests" class="rounded-lg p-2 text-slate-400" active-class="!bg-slate-800 !text-white"><AppIcon name="scroll" class="h-5 w-5" /></RouterLink>
           <RouterLink :to="{ name: 'coach' }" aria-label="Coach" class="rounded-lg p-2 text-slate-400" active-class="!bg-slate-800 !text-white"><AppIcon name="sparkles" class="h-5 w-5" /></RouterLink>
           <RouterLink :to="{ name: 'account' }" aria-label="Profile" class="rounded-lg p-2 text-slate-400" active-class="!bg-slate-800 !text-white"><AppIcon name="user" class="h-5 w-5" /></RouterLink>
         </div>
@@ -114,7 +120,7 @@ async function logout() {
     <header class="sticky top-0 z-20 border-b border-slate-800 bg-[#0b0e14]/90 backdrop-blur">
       <nav class="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-3 sm:gap-3 sm:px-6">
         <div class="flex min-w-0 items-center gap-0.5 sm:gap-1">
-          <span class="mr-1 text-base font-bold tracking-wide text-white sm:mr-4">Mayhem</span>
+          <span class="mr-1 hidden text-base font-bold tracking-wide text-white sm:inline sm:mr-4">Mayhem</span>
           <RouterLink
             v-for="l in links"
             :key="l.name"
@@ -122,6 +128,7 @@ async function logout() {
             :aria-label="l.label"
             :title="l.label"
             class="flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-sm font-medium text-slate-400 sm:px-2.5 transition-colors hover:bg-slate-800 hover:text-slate-100"
+            :class="l.name === 'account' && 'lg:hidden'"
             active-class="!bg-slate-800 !text-white"
           >
             <AppIcon :name="l.icon" class="h-4 w-4" />
@@ -130,8 +137,8 @@ async function logout() {
         </div>
 
         <div class="flex items-center gap-3 text-sm">
-          <RouterLink :to="{ name: 'account' }" class="hidden items-center gap-2 text-slate-400 hover:text-white lg:flex">
-            <UserAvatar :user="auth.user" class="h-7 w-7 text-[11px]" />{{ auth.user?.username }}
+          <RouterLink :to="{ name: 'account' }" aria-label="Profile" :title="auth.user?.username" class="hidden items-center gap-2 text-slate-400 hover:text-white lg:flex">
+            <UserAvatar :user="auth.user" class="h-7 w-7 text-[11px]" />
           </RouterLink>
           <button type="button" class="flex items-center gap-2 whitespace-nowrap rounded-lg border border-slate-700 px-2 py-1.5 text-slate-300 transition-colors sm:px-3 hover:border-slate-500 hover:text-white" @click="logout">
             <AppIcon name="log-out" class="h-4 w-4" /> <span class="hidden sm:inline">Log out</span>

@@ -249,6 +249,9 @@ onBeforeUnmount(() => {
               <span v-if="d.diet" :data-testid="d.diet.ok ? 'diet-ok' : 'diet-logged'" class="flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px]" :class="d.diet.ok ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-300' : 'border-slate-700 text-slate-400'" :title="`${d.diet.kcal} kcal · ${d.diet.protein} g protein`">
                 <AppIcon :name="d.diet.ok ? 'check' : 'utensils'" class="h-3 w-3" />{{ d.diet.ok ? 'Diet' : '' }}
               </span>
+              <RouterLink v-if="d.habits && (d.habits.done || d.date <= todayISO)" :to="{ name: 'habits' }" data-testid="habit-badge" class="flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[11px]" :class="d.habits.done >= d.habits.due ? 'border-orange-500/40 bg-orange-500/10 text-orange-300' : 'border-slate-700 text-slate-400'" :title="`Habits: ${d.habits.done} of ${d.habits.due}`">
+                <AppIcon name="flame" class="h-3 w-3" />{{ d.habits.done }}/{{ d.habits.due }}
+              </RouterLink>
               <span v-if="d.achievements" data-testid="ach-badge" class="flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/10 px-1.5 py-0.5 text-[11px] text-amber-300" :title="`${d.achievements} achievement${d.achievements === 1 ? '' : 's'} unlocked`">
                 <AppIcon name="trophy" class="h-3 w-3" />{{ d.achievements }}
               </span>
